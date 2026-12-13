@@ -219,7 +219,17 @@ struct SidebarWorkspaceSnapshotFactory {
             taskStatusInput: taskStatusInput,
             deviceWorkspaceLabel: cloud?.deviceLabel,
             compactStatusGlyph: compactStatusGlyph,
-            hostTitleSuffix: hostTitleSuffix
+            hostTitleSuffix: hostTitleSuffix,
+            personalRowTitle: SidebarAgentActivitySummary.personalTitle(
+                workspace.title,
+                id: workspace.id,
+                badge: detailVisibility.showsMetadata && !settings.compactsAgentStatus
+                    ? SidebarAgentActivitySummary.personalBadge(
+                        panelIDs: orderedPanelIds,
+                        states: workspace.agentLifecycleStatesByPanelId
+                    )
+                    : ""
+            )
         )
     }
 

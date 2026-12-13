@@ -103,13 +103,16 @@ struct SidebarWorkspaceSnapshotBuilder {
         var hostTitleSuffix: String? = nil
 
         /// The title as the row shows it. Renaming and other title affordances keep using `title`.
+        var personalRowTitle: String? = nil
+
         var displayTitle: String {
-            guard let hostTitleSuffix else { return title }
+            let label = personalRowTitle ?? title
+            guard let hostTitleSuffix else { return label }
             let format = String(
                 localized: "sidebar.workspace.titleWithHost",
                 defaultValue: "%1$@ · %2$@"
             )
-            return String(format: format, title, hostTitleSuffix)
+            return String(format: format, label, hostTitleSuffix)
         }
 
         func accessibilityLabel(index: Int, workspaceCount: Int) -> String {
