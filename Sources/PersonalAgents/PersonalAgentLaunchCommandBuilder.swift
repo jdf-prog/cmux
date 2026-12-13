@@ -1,0 +1,98 @@
+import Foundation
+
+/// Turns a ``PersonalAgentLaunchRequest`` into the command a new terminal runs.
+///
+/// The command is a shell string because that is what a terminal surface
+/// accepts, so nothing the user typed is ever spliced into it. Free text
+/// (session name, first prompt) travels in environment variables and is
+/// referenced as `"$VAR"`, which every supported login shell expands to exactly
+/// one argument. The model name must match a conservative character set and is
+/// single-quoted. Permission mode and effort must be values the harness lists.
+struct PersonalAgentLaunchCommandBuilder {
+    struct Launch: Equatable {
+        let command: String
+        let environment: [String: String]
+    }
+
+    enum Failure: Error, Equatable {
+        case unknownHarness
+        case emptyWorkingDirectory
+        case invalidModel
+        case unsupportedPermissionMode
+        case unsupportedEffort
+    }
+
+    static let nameVariable = "CMUX_PERSONAL_AGENT_NAME"
+    static let promptVariable = "CMUX_PERSONAL_AGENT_PROMPT"
+
+    /// When true the terminal drops to a login shell after the agent exits, so
+    /// a failed start stays readable instead of closing the session.
+    var keepsShellAfterExit = true
+
+    func launch(for request: PersonalAgentLaunchRequest) throws -> Launch {
+        guard let harness = PersonalAgentHarness.harness(id: request.harnessID) else {
+            throw Failure.unknownHarness
+        }
+        guard !trimmed(request.workingDirectory).isEmpty else {
+            throw Failure.emptyWorkingDirectory
+        }
+
+        var words = [harness.executableName]
+        var environment: [String: String] = [:]
+
+        let model = trimmed(request.model)
+        if !model.isEmpty, let flag = harness.modelFlag {
+            guard isSafeModelName(model) else { throw Failure.invalidModel }
+            words += [flag, "'\(model)'"]
+        }
+
+        let permissionMode = trimmed(request.permissionMode)
+        if !permissionMode.isEmpty, let flag = harness.permissionFlag {
+            guard harness.permissionModes.contains(permissionMode) else {
+                throw Failure.unsupportedPermissionMode
+            }
+            words += [flag, permissionMode]
+        }
+
+        let effort = trimmed(request.effort)
+        if !effort.isEmpty, !harness.effortArguments.isEmpty {
+            guard harness.effortLevels.contains(effort) else {
+                throw Failure.unsupportedEffort
+            }
+            words += harness.effortArguments.map { $0.replacingOccurrences(of: "%@", with: effort) }
+        }
+
+        let name = trimmed(request.name)
+        if !name.isEmpty, let flag = harness.sessionNameFlag {
+            environment[Self.nameVariable] = name
+            words += [flag, "\"$\(Self.nameVariable)\""]
+        }
+
+        let prompt = request.initialPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !prompt.isEmpty, harness.acceptsInitialPrompt {
+            environment[Self.promptVariable] = prompt
+            // `--` keeps a prompt that starts with a dash from parsing as a flag.
+            words += ["--", "\"$\(Self.promptVariable)\""]
+        }
+
+        var command = words.joined(separator: " ")
+        if keepsShellAfterExit {
+            command += "; exec \"$SHELL\" -l"
+        }
+        return Launch(command: command, environment: environment)
+    }
+
+    /// Letters, digits and the punctuation model identifiers use
+    /// (`claude-opus-4-1`, `gpt-5.1-codex`, `opus[1m]`, `openrouter/x:free`).
+    func isSafeModelName(_ model: String) -> Bool {
+        guard !model.isEmpty, model.count <= 128, !model.hasPrefix("-") else { return false }
+        let allowed = CharacterSet(charactersIn:
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.:/[]@"
+        )
+        return model.unicodeScalars.allSatisfy(allowed.contains)
+    }
+
+    private func trimmed(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
