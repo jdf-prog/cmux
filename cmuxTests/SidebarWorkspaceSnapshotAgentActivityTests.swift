@@ -55,3 +55,26 @@ extension SidebarWorkspaceSnapshotTests {
         #expect(!didReadAgentLifecycleStates)
     }
 }
+
+extension SidebarWorkspaceSnapshotTests {
+    @Test func personalSidebarHighlightsInputBeforeRunningAndIgnoresStalePanes() {
+        let first = UUID(), second = UUID()
+        let badge = SidebarAgentActivitySummary.personalBadge(
+            panelIDs: [first, second],
+            states: [
+                first: ["codex": .running, "claude_code": .idle],
+                second: ["claude_code": .needsInput],
+                UUID(): ["gemini": .needsInput],
+            ]
+        )
+        #expect(badge == "◉ Claude  ·  ▶ Codex  +1")
+    }
+
+    @Test func personalSidebarPreservesTitlesAndDisambiguatesHome() {
+        let id = UUID(uuidString: "AB123456-0000-0000-0000-000000000000")!
+        #expect(SidebarAgentActivitySummary.personalTitle("~", id: id, badge: "") == "~ · AB12")
+        #expect(SidebarAgentActivitySummary.personalTitle("build", id: id, badge: "") == "build")
+        #expect(SidebarAgentActivitySummary.personalTitle("build", id: id, badge: "▶ Codex") == "▶ Codex  ·  build")
+        #expect(SidebarAgentActivitySummary.personalBadge(panelIDs: [], states: [:]).isEmpty)
+    }
+}
