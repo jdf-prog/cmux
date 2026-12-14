@@ -53,7 +53,7 @@ PARENT_TITLE="$(printf '%s\n' "$LOOKUP" | sed -n 3p)"
 [ -n "$PARENT_REF" ] || { echo "could not find the calling workspace in this cmux window" >&2; exit 2; }
 
 # What the new terminal runs: the subagent, then one message home with its answer.
-COMMAND="OUT=\"\$(mktemp)\"; '$HERE/run.sh' \"\$SUBAGENT_MODEL\" \"\$SUBAGENT_BRIEF\"$EXTRA 2>&1 | tee \"\$OUT\"; '$CMUX' agent message \"\$SUBAGENT_PARENT\" \"[subagent \$SUBAGENT_TITLE] \$(tail -c 6000 \"\$OUT\")\"; rm -f \"\$OUT\""
+COMMAND="OUT=\"\$(mktemp)\"; '$HERE/run.sh' \"\$SUBAGENT_MODEL\" \"\$SUBAGENT_BRIEF\"$EXTRA | tee \"\$OUT\"; '$CMUX' agent message \"\$SUBAGENT_PARENT\" \"[subagent \$SUBAGENT_TITLE] \$(if [ -s \"\$OUT\" ]; then tail -c 6000 \"\$OUT\"; else echo \"no output; open the session to see why\"; fi)\"; rm -f \"\$OUT\""
 
 ARGS=(new-workspace --name "sub: $TITLE" --cwd "$PWD" --focus false
   --env "SUBAGENT_MODEL=$MODEL" --env "SUBAGENT_BRIEF=$BRIEF"
