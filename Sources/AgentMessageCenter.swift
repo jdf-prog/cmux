@@ -17,6 +17,7 @@ enum AgentMessageCenter {
             isEnabled: { AgentMessageCenter.isEnabled() },
             onChange: { change in
                 let message = change.message
+                AgentReviewCoordinator.noteMessageChange(change)
                 CmuxEventBus.shared.publish(
                     name: "agent.message.\(change.state.rawValue)",
                     category: "agent",

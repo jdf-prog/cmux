@@ -128,6 +128,9 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         "agent.message.ack",
         "agent.message.mark_read",
         "agent.message.poll", "agent.message.settings",
+        // Review pairing: actor-owned bookkeeping plus an off-main git snapshot.
+        "agent.review.sessions", "agent.review.candidates", "agent.review.pair", "agent.review.unpair",
+        "agent.review.list", "agent.review.checkpoint", "agent.review.reset",
         // Chief: owner-actor reads and writes, the store's send, and at most
         // one main-actor hop for app state (`TerminalController+Chief`).
         // `chief.approve`, `chief.answer` and `chief.debug` answer only in DEBUG builds.

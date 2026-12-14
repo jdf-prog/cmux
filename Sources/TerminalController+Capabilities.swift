@@ -327,6 +327,8 @@ extension TerminalController {
             "agent.message.mark_read",
             "agent.message.poll",
             "agent.message.settings",
+            "agent.review.sessions", "agent.review.candidates", "agent.review.pair", "agent.review.unpair",
+            "agent.review.list", "agent.review.checkpoint", "agent.review.reset",
             "chief.open",
             "chief.send",
             "chief.status",

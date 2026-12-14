@@ -283,6 +283,7 @@ struct SidebarWorkspaceRowMenuBuilder {
         addRemoteSection(to: menu, tabManager: tabManager)
         addColorMenu(to: menu)
         addSSHErrorItem(to: menu)
+        addAgentReviewSection(to: menu)
         menu.addItem(.separator())
         addMoveItems(to: menu, tabManager: tabManager)
         menu.addItem(.separator())
