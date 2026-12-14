@@ -680296,7 +680296,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usage: cmux agent review candidates [--worker <target>] [--json]\n       cmux agent review pair <reviewer> [--worker <target>] [--allow-cross-project] [--rounds <n>] [--quiet] [--json]\n       cmux agent review checkpoint --summary <text> [--tests <text>] [--worker <target>] [--json]\n       cmux agent review list [--all] [--json]\n       cmux agent review unpair [<pairing-id>] [--worker <target>] [--json]\n       cmux agent review reset <pairing-id> [--json]\n       cmux agent review sessions [--json]\n\nPair two agent sessions that are already open, so one reviews the other's\nwork without blocking it. The worker records a checkpoint and keeps going.\ncmux snapshots the working tree (uncommitted changes included) and sends that\nexact version to the reviewer as an agent message. The reviewer's reply\nreturns to the worker, marked out of date if the worker has moved on.\n\n<target> and <reviewer> are a workspace or surface id or ref, or a workspace\ntitle. --worker defaults to the session this command runs in. Only one\nreview is in flight per pairing; newer checkpoints replace the waiting one,\nan unchanged version is not sent again, and after --rounds requests\n(default 5) a person has to run `reset`. Only Claude Code wakes for a\nrequest while idle; other agents read it at their next prompt or stop.\n\nExamples:\n  cmux agent review candidates\n  cmux agent review pair \"Review PR\"\n  cmux agent review checkpoint --summary \"Login retry added\" --tests \"42 passed\""
+            "value": "Usage: cmux agent review candidates [--worker <target>] [--json]\n       cmux agent review pair <reviewer> [--worker <target>] [--allow-cross-project] [--rounds <n>] [--quiet] [--json]\n       cmux agent review checkpoint --summary <text> [--tests <text>] [--include-untracked] [--worker <target>] [--json]\n       cmux agent review list [--all] [--json]\n       cmux agent review unpair [<pairing-id>] [--worker <target>] [--json]\n       cmux agent review reset <pairing-id> [--json]\n       cmux agent review sessions [--json]\n\nPair two agent sessions that are already open, so one reviews the other's\nwork without blocking it. The worker records a checkpoint and keeps going.\ncmux snapshots the working tree (uncommitted changes included) and sends that\nexact version to the reviewer as an agent message. The reviewer's reply\nreturns to the worker, marked out of date if the worker has moved on.\n\n<target> and <reviewer> are a workspace or surface id or ref, or a workspace\ntitle. --worker defaults to the session this command runs in. Only one\nreview is in flight per pairing; newer checkpoints replace the waiting one,\nan unchanged version is not sent again, and after --rounds requests\n(default 5) a person has to run `reset`. Only Claude Code wakes for a\nrequest while idle; other agents read it at their next prompt or stop.\n\nExamples:\n  cmux agent review candidates\n  cmux agent review pair \"Review PR\"\n  cmux agent review checkpoint --summary \"Login retry added\" --tests \"42 passed\""
           }
         },
         "ja": {
@@ -682059,6 +682059,328 @@
           "stringUnit": {
             "state": "translated",
             "value": "处理中"
+          }
+        }
+      }
+    },
+    "agentReview.scope.readOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read-only is a rule the reviewer is asked to follow, not an enforced sandbox."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み取り専用はレビュアーに守ってもらう約束であり、強制されるサンドボックスではありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只读是要求审阅方遵守的约定，并非强制的沙箱。"
+          }
+        }
+      }
+    },
+    "agentReview.scope.send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send for Review"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レビューに送信"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送审阅"
+          }
+        }
+      }
+    },
+    "agentReview.scope.sensitive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These look sensitive, check them first: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "機密の可能性があります。先に確認してください: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些文件看起来比较敏感，请先检查：%@"
+          }
+        }
+      }
+    },
+    "agentReview.scope.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send this version for review?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このバージョンをレビューに送信しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把这个版本发去审阅吗？"
+          }
+        }
+      }
+    },
+    "agentReview.sidebar.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review request failed: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レビュー依頼に失敗: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审阅请求失败：%@"
+          }
+        }
+      }
+    },
+    "agentReview.sidebar.limit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review limit reached with %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ とのレビュー回数が上限に達しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与 %@ 的审阅轮数已达上限"
+          }
+        }
+      }
+    },
+    "agentReview.sidebar.reviewer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviewer: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レビュアー: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审阅方：%@"
+          }
+        }
+      }
+    },
+    "agentReview.sidebar.reviews": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviews %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ をレビュー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审阅 %@"
+          }
+        }
+      }
+    },
+    "agentReview.scope.changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changed tracked files the reviewer will be able to read: %1$@, in %2$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レビュアーが読めるようになる、変更済みの追跡ファイル: %1$@ 件（%2$@）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审阅方将能读取的已跟踪改动文件：%1$@ 个，位于 %2$@。"
+          }
+        }
+      }
+    },
+    "agentReview.scope.untracked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also include the untracked files (%@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未追跡ファイルも含める（%@ 件）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时包含未跟踪的文件（%@ 个）"
+          }
+        }
+      }
+    },
+    "agentReview.sidebar.reviewed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review #%1$@ came back from %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レビュー #%1$@ が %2$@ から戻りました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 已返回审阅 #%1$@"
+          }
+        }
+      }
+    },
+    "agentReview.sidebar.reviewing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asked to review #%1$@ of %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ の #%1$@ のレビューを依頼されています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "被请求审阅 %2$@ 的 #%1$@"
+          }
+        }
+      }
+    },
+    "agentReview.sidebar.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for review #%1$@ from %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ によるレビュー #%1$@ を待機中"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待 %2$@ 审阅 #%1$@"
+          }
+        }
+      }
+    },
+    "agentReview.sidebar.waitingQueued": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for review #%1$@ from %2$@ · #%3$@ queued"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ によるレビュー #%1$@ を待機中 · #%3$@ が待機列"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待 %2$@ 审阅 #%1$@ · #%3$@ 排队中"
           }
         }
       }

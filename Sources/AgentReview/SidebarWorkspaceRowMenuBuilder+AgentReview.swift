@@ -35,7 +35,7 @@ enum AgentReviewSessionMenu {
         header.isEnabled = false
         menu.addItem(header)
         for session in sessions {
-            let item = NSMenuItem(title: presenter.title(for: session), action: nil, keyEquivalent: "")
+            let item = NSMenuItem(title: presenter.title(for: session, among: sessions), action: nil, keyEquivalent: "")
             item.state = session.surfaceId == focused?.uuidString ? .on : .off
             item.toolTip = presenter.detail(for: session, alreadyPaired: false)
             item.isEnabled = !session.isRemote
@@ -60,7 +60,7 @@ enum AgentReviewSessionMenu {
         let active = coordinator.pairings.filter(\.isActive)
         let others = sessions.filter { $0.surfaceId != session.surfaceId }
         for other in others {
-            let item = SidebarRowMenuActionItem(title: presenter.title(for: other)) {
+            let item = SidebarRowMenuActionItem(title: presenter.title(for: other, among: sessions)) {
                 presenter.invite(reviewer: other, worker: session)
             }
             let paired = active.contains {

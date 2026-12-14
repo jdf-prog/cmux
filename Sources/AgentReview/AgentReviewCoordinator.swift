@@ -13,11 +13,17 @@ import Foundation
 /// a worker records a checkpoint or a message is appended to the store.
 @MainActor
 final class AgentReviewCoordinator {
-    static let shared = AgentReviewCoordinator(
-        store: AgentReviewPairingStore(fileURL: AgentReviewPairingStore.defaultFileURL()),
-        sessions: { AgentReviewSessionDirectory().openSessions() },
-        send: { try AgentMessageCenter.store.append($0).id }
-    )
+    static let shared: AgentReviewCoordinator = {
+        let coordinator = AgentReviewCoordinator(
+            store: AgentReviewPairingStore(fileURL: AgentReviewPairingStore.defaultFileURL()),
+            sessions: { AgentReviewSessionDirectory().openSessions() },
+            send: { try AgentMessageCenter.store.append($0).id },
+            publish: { AgentReviewSidebarPublisher.apply($0) }
+        )
+        // Pairings loaded from disk show on their rows without waiting for a change.
+        Task { @MainActor in coordinator.refreshSidebar() }
+        return coordinator
+    }()
 
     enum Failure: Error, Equatable {
         case workerNotFound
@@ -31,6 +37,7 @@ final class AgentReviewCoordinator {
     struct CheckpointReport: Equatable {
         var version: String
         var isImmutable: Bool
+        var scope = AgentReviewSnapshotter.Scope()
         var outcomes: [String: AgentReviewEngine.CheckpointOutcome]
         /// Pairings ended while handling this checkpoint, with the reason.
         var ended: [String: String]
@@ -40,6 +47,8 @@ final class AgentReviewCoordinator {
     private let store: AgentReviewPairingStore
     private let sessions: @MainActor () -> [AgentReviewSession]
     private let send: @MainActor (AgentMessageDraft) throws -> String
+    /// Receives the per-workspace summaries whenever a pairing changes.
+    private let publish: @MainActor ([String: AgentReviewSidebarSummary]) -> Void
     private let snapshotter: AgentReviewSnapshotter
     private let composer = AgentReviewMessageComposer()
     private let now: () -> Date
@@ -49,6 +58,7 @@ final class AgentReviewCoordinator {
         store: AgentReviewPairingStore,
         sessions: @escaping @MainActor () -> [AgentReviewSession],
         send: @escaping @MainActor (AgentMessageDraft) throws -> String,
+        publish: @escaping @MainActor ([String: AgentReviewSidebarSummary]) -> Void = { _ in },
         snapshotter: AgentReviewSnapshotter = AgentReviewSnapshotter(),
         now: @escaping () -> Date = { Date() },
         makeID: @escaping () -> String = { UUID().uuidString }
@@ -56,6 +66,7 @@ final class AgentReviewCoordinator {
         self.store = store
         self.sessions = sessions
         self.send = send
+        self.publish = publish
         self.snapshotter = snapshotter
         self.now = now
         self.makeID = makeID
@@ -65,6 +76,16 @@ final class AgentReviewCoordinator {
     var pairings: [AgentReviewPairing] { engine.pairings }
 
     func openSessions() -> [AgentReviewSession] { sessions() }
+
+    /// Republishes the row summaries from the pairings as they stand.
+    func refreshSidebar() {
+        publish(AgentReviewSidebarSummary.summaries(pairings: engine.pairings))
+    }
+
+    private func persist() {
+        store.save(engine.pairings)
+        refreshSidebar()
+    }
 
     // MARK: - Discovery
 
@@ -145,7 +166,7 @@ final class AgentReviewCoordinator {
         } catch let failure as AgentReviewEngine.PairFailure {
             throw Failure.pairing(failure)
         }
-        store.save(engine.pairings)
+        persist()
         if notifyWorker, worker.canReceiveMessages {
             _ = try? send(AgentMessageDraft(
                 senderName: AgentReviewMessageComposer.noticeSenderName,
@@ -164,7 +185,7 @@ final class AgentReviewCoordinator {
             $0.isActive && ($0.id == pairingID || $0.shortId == pairingID.lowercased())
         }
         guard let match, let ended = engine.unpair(id: match.id, reason: reason) else { return nil }
-        store.save(engine.pairings)
+        persist()
         return ended
     }
 
@@ -174,18 +195,29 @@ final class AgentReviewCoordinator {
             $0.isActive && ($0.id == pairingID || $0.shortId == pairingID.lowercased())
         }
         guard let match, let pairing = engine.resetRounds(id: match.id) else { return nil }
-        store.save(engine.pairings)
+        persist()
         return pairing
     }
 
     // MARK: - Checkpoints
+
+    /// What a checkpoint of this worker would send, for a person to confirm first.
+    func reviewScope(workerSurface workerSurfaceId: String, includeUntracked: Bool) async throws
+        -> AgentReviewSnapshotter.Scope {
+        guard let worker = sessions().first(where: { $0.surfaceId == workerSurfaceId }) else {
+            throw Failure.workerNotFound
+        }
+        guard let directory = worker.directory else { return AgentReviewSnapshotter.Scope() }
+        return await snapshotter.scope(directory: directory, includeUntracked: includeUntracked)
+    }
 
     /// Snapshots the worker's directory and asks its reviewers to look at
     /// that exact version. Returns as soon as the request is queued.
     func checkpoint(
         workerSurface workerSurfaceId: String,
         summary: String,
-        testSummary: String?
+        testSummary: String?,
+        includeUntracked: Bool = false
     ) async throws -> CheckpointReport {
         guard !engine.activePairings(workerSurfaceId: workerSurfaceId).isEmpty else {
             throw Failure.notPaired
@@ -195,7 +227,7 @@ final class AgentReviewCoordinator {
         }
         let snapshot: AgentReviewSnapshotter.Snapshot
         if let directory = worker.directory {
-            snapshot = await snapshotter.snapshot(directory: directory)
+            snapshot = await snapshotter.snapshot(directory: directory, includeUntracked: includeUntracked)
         } else {
             snapshot = await snapshotter.snapshot(directory: NSTemporaryDirectory())
         }
@@ -206,13 +238,13 @@ final class AgentReviewCoordinator {
                 version: snapshot.version,
                 baseVersion: snapshot.baseVersion,
                 isImmutable: snapshot.isImmutable,
-                summary: summary,
+                summary: composer.summary(summary, scope: snapshot.scope),
                 testSummary: testSummary
             ),
             now: now()
         )
         perform(result.effects)
-        store.save(engine.pairings)
+        persist()
         var ended: [String: String] = [:]
         for pairing in engine.pairings where before.contains(pairing.id) && !pairing.isActive {
             ended[pairing.id] = pairing.endedReason ?? "ended"
@@ -220,6 +252,7 @@ final class AgentReviewCoordinator {
         return CheckpointReport(
             version: snapshot.version,
             isImmutable: snapshot.isImmutable,
+            scope: snapshot.scope,
             outcomes: result.outcomes,
             ended: ended
         )
@@ -246,7 +279,7 @@ final class AgentReviewCoordinator {
         let before = engine
         let effects = engine.observe(message)
         perform(effects)
-        if engine != before { store.save(engine.pairings) }
+        if engine != before { persist() }
     }
 
     // MARK: - Effects

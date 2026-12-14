@@ -119,7 +119,9 @@ import Testing
         try fixture.write("new.txt", "untracked v1\n")
         let head = try fixture.git("rev-parse", "HEAD")
         let statusBefore = try fixture.git("status", "--porcelain")
-        let first = try await coordinator.checkpoint(workerSurface: "WORKER", summary: "v1 done", testSummary: "3 passed")
+        let first = try await coordinator.checkpoint(
+            workerSurface: "WORKER", summary: "v1 done", testSummary: "3 passed", includeUntracked: true
+        )
         #expect(first.outcomes[pairing.id] == .dispatched(number: 1))
         #expect(first.isImmutable)
         #expect(first.version != head)
@@ -138,13 +140,13 @@ import Testing
         // The worker does not wait: v2 is recorded while v1 is under review,
         // and the reviewer is not sent a second request yet.
         try fixture.write("app.txt", "base\nv1\nv2\n")
-        let second = try await coordinator.checkpoint(workerSurface: "WORKER", summary: "v2 done", testSummary: nil)
+        let second = try await coordinator.checkpoint(workerSurface: "WORKER", summary: "v2 done", testSummary: nil, includeUntracked: true)
         #expect(second.outcomes[pairing.id] == .coalesced(number: 2, replaced: nil))
         #expect(second.version != first.version)
         #expect(fixture.inbox("REVIEWER").count == 1)
 
         // Recording the same content again costs nothing.
-        let repeated = try await coordinator.checkpoint(workerSurface: "WORKER", summary: "again", testSummary: nil)
+        let repeated = try await coordinator.checkpoint(workerSurface: "WORKER", summary: "again", testSummary: nil, includeUntracked: true)
         #expect(repeated.outcomes[pairing.id] == .unchanged(version: second.version))
         #expect(fixture.inbox("REVIEWER").count == 1)
 
@@ -182,6 +184,33 @@ import Testing
             try await coordinator.checkpoint(workerSurface: "WORKER", summary: "v3", testSummary: nil)
         }
         #expect(fixture.inbox("REVIEWER").count == 2)
+    }
+
+    @Test func untrackedFilesStayOutOfAVersionUnlessAskedFor() async throws {
+        let fixture = try Fixture()
+        try fixture.initRepository()
+        let pairing = try await fixture.coordinator.pair(
+            workerSurface: "WORKER", reviewerSurface: "REVIEWER", notifyWorker: false
+        )
+        try fixture.write("app.txt", "base\nchanged\n")
+        try fixture.write("notes.txt", "scratch\n")
+        try fixture.write(".env.local", "KEY=value\n")
+
+        let preview = try await fixture.coordinator.reviewScope(workerSurface: "WORKER", includeUntracked: false)
+        #expect(preview.changedFiles == 1)
+        #expect(preview.untrackedLeftOut == 2)
+        #expect(preview.sensitiveFiles.isEmpty)
+        let widened = try await fixture.coordinator.reviewScope(workerSurface: "WORKER", includeUntracked: true)
+        #expect(widened.changedFiles == 3)
+        #expect(widened.sensitiveFiles == [".env.local"])
+
+        let report = try await fixture.coordinator.checkpoint(workerSurface: "WORKER", summary: "v1", testSummary: nil)
+        #expect(report.outcomes[pairing.id] == .dispatched(number: 1))
+        #expect(report.scope == preview)
+        #expect(try fixture.git("show", "\(report.version):app.txt") == "base\nchanged")
+        // The untracked files are not in the version, and the reviewer is told so.
+        #expect(try fixture.git("ls-tree", "-r", "--name-only", report.version) == "app.txt")
+        #expect(fixture.inbox("REVIEWER").first?.body.contains("2 untracked file(s)") == true)
     }
 
     @Test func aReusedReviewerSurfaceEndsThePairingInsteadOfReceivingTheRequest() async throws {

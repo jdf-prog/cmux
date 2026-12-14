@@ -130,12 +130,16 @@ extension TerminalController {
             let report = try await AgentReviewCoordinator.shared.checkpoint(
                 workerSurface: worker,
                 summary: summary,
-                testSummary: Self.agentMessageTrimmed(params["tests"])
+                testSummary: Self.agentMessageTrimmed(params["tests"]),
+                includeUntracked: params["include_untracked"] as? Bool ?? false
             )
             let pairings = await AgentReviewCoordinator.shared.pairings
             return .ok([
                 "version": report.version,
                 "immutable": report.isImmutable,
+                "changed_files": report.scope.changedFiles,
+                "untracked_left_out": report.scope.untrackedLeftOut,
+                "sensitive_files": report.scope.sensitiveFiles,
                 "results": report.outcomes.sorted { $0.key < $1.key }.map { id, outcome -> [String: Any] in
                     var payload: [String: Any] = ["pairing_id": id]
                     if let pairing = pairings.first(where: { $0.id == id }) {

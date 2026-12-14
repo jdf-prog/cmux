@@ -20,7 +20,7 @@ struct AgentReviewMessageComposer {
             "Pairing \(pairing.shortId), mode: read-only review. The worker is NOT waiting for you and has already moved on.",
         ]
         if checkpoint.isImmutable {
-            lines.append("Version: \(checkpoint.version) (immutable git snapshot of the working tree, uncommitted changes included)")
+            lines.append("Version: \(checkpoint.version) (immutable git snapshot of the tracked files, uncommitted changes included)")
         } else {
             lines.append("Version: \(checkpoint.version) (label only: no git snapshot exists, so the files may have changed since)")
         }
@@ -60,6 +60,13 @@ struct AgentReviewMessageComposer {
         return lines.joined(separator: "\n")
     }
 
+    /// The worker's summary, with what the version leaves out said to the reviewer.
+    func summary(_ summary: String, scope: AgentReviewSnapshotter.Scope) -> String {
+        guard scope.untrackedLeftOut > 0 else { return summary }
+        return summary + "\n[cmux] \(scope.untrackedLeftOut) untracked file(s) in the worker's directory "
+            + "are not part of this version."
+    }
+
     /// Told to the worker when feedback covers a version it has left behind.
     func staleNotice(
         feedbackMessageId: String,
@@ -85,7 +92,8 @@ struct AgentReviewMessageComposer {
         [cmux review] This session is now reviewed by "\(clean(pairing.reviewer.title))" (pairing \(pairing.shortId), read-only, non-blocking).
         When you finish a milestone, record a checkpoint and keep going. Do not wait for the review:
           cmux agent review checkpoint --summary "<what changed and why>" --tests "<what you ran and the result>"
-        cmux snapshots the working tree, uncommitted changes included, and sends that exact version to the reviewer. \
+        cmux snapshots the tracked files, uncommitted changes included, and sends that exact version to the reviewer. \
+        Untracked files are left out unless you add --include-untracked; check that they hold nothing private first. \
         Feedback arrives later as an agent message naming the version it covers. \
         At most \(pairing.roundLimit) review rounds run before a person has to allow more. This notice needs no reply.
         """

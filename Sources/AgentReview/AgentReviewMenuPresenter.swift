@@ -8,10 +8,10 @@ import Foundation
 struct AgentReviewMenuPresenter {
     let coordinator: AgentReviewCoordinator
 
-    /// Title, tool, state and branch: enough to tell two sessions with the
-    /// same name apart without showing an id.
-    func title(for session: AgentReviewSession) -> String {
-        var parts = [session.title, session.harnessName, stateLabel(session.state)]
+    /// Title, tool, state and branch. Sessions that share a title also get
+    /// their short id, so they are never told apart by position in the menu.
+    func title(for session: AgentReviewSession, among sessions: [AgentReviewSession] = []) -> String {
+        var parts = [session.distinctTitle(among: sessions), session.harnessName, stateLabel(session.state)]
         if let branch = session.branch, !branch.isEmpty { parts.append(branch) }
         return parts.joined(separator: " · ")
     }
@@ -69,19 +69,60 @@ struct AgentReviewMenuPresenter {
         pair(reviewer: reviewer, worker: worker, allowCrossProject: false)
     }
 
+    /// Shows what the version would contain, then sends it. Untracked files
+    /// go in only when the person ticks the box.
     func requestReview(worker: AgentReviewSession) {
         let coordinator = coordinator
         Task { @MainActor in
             do {
+                let scope = try await coordinator.reviewScope(workerSurface: worker.surfaceId, includeUntracked: false)
+                guard let includeUntracked = confirmScope(scope, worker: worker) else { return }
                 _ = try await coordinator.checkpoint(
                     workerSurface: worker.surfaceId,
                     summary: "Review requested by the user from the cmux sidebar. No summary was written by the worker.",
-                    testSummary: nil
+                    testSummary: nil,
+                    includeUntracked: includeUntracked
                 )
             } catch {
                 show(error)
             }
         }
+    }
+
+    /// Nil when cancelled, else whether untracked files are to be included.
+    private func confirmScope(_ scope: AgentReviewSnapshotter.Scope, worker: AgentReviewSession) -> Bool? {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "agentReview.scope.title", defaultValue: "Send this version for review?")
+        var lines = [String.localizedStringWithFormat(
+            String(
+                localized: "agentReview.scope.changed",
+                defaultValue: "Changed tracked files the reviewer will be able to read: %1$@, in %2$@."
+            ),
+            "\(scope.changedFiles)", worker.directory ?? "?"
+        )]
+        if !scope.sensitiveFiles.isEmpty {
+            lines.append(String.localizedStringWithFormat(
+                String(localized: "agentReview.scope.sensitive", defaultValue: "These look sensitive, check them first: %@"),
+                scope.sensitiveFiles.joined(separator: ", ")
+            ))
+        }
+        lines.append(String(
+            localized: "agentReview.scope.readOnly",
+            defaultValue: "Read-only is a rule the reviewer is asked to follow, not an enforced sandbox."
+        ))
+        alert.informativeText = lines.joined(separator: "\n\n")
+        let checkbox = NSButton(
+            checkboxWithTitle: String.localizedStringWithFormat(
+                String(localized: "agentReview.scope.untracked", defaultValue: "Also include the untracked files (%@)"),
+                "\(scope.untrackedLeftOut)"
+            ),
+            target: nil, action: nil
+        )
+        if scope.untrackedLeftOut > 0 { alert.accessoryView = checkbox }
+        alert.addButton(withTitle: String(localized: "agentReview.scope.send", defaultValue: "Send for Review"))
+        alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel"))
+        guard alert.runCmuxModal() == .alertFirstButtonReturn else { return nil }
+        return scope.untrackedLeftOut > 0 && checkbox.state == .on
     }
 
     private func pair(reviewer: AgentReviewSession, worker: AgentReviewSession, allowCrossProject: Bool) {

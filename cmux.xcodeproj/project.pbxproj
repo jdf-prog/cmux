@@ -220,6 +220,8 @@
 		F5AB72647B3261FF3883CB67 /* AgentReviewPairingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B480A9CB272A3B2E622BF2C3 /* AgentReviewPairingStore.swift */; };
 		BF2718EE683048BA5BA334AA /* AgentReviewSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FBE50E36F1B1B4486B46917 /* AgentReviewSession.swift */; };
 		B06B47B194809978CA039BA9 /* AgentReviewSessionDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 847C872938910C88E0995CD0 /* AgentReviewSessionDirectory.swift */; };
+		B0B30AC194FED49E49AB6710 /* AgentReviewSidebarSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F6FCFB1F4CB44A9FB8D1141 /* AgentReviewSidebarSummary.swift */; };
+		74551D1EBB9DA2E1F3D6E66C /* AgentReviewSidebarSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB5617231458588BD7129F3 /* AgentReviewSidebarSummaryTests.swift */; };
 		5DFC849EFA3C55887CE245EE /* AgentReviewSnapshotter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DCA61DA869BFE0D3A73EBE3 /* AgentReviewSnapshotter.swift */; };
 		42A1CC63848CB4420F2F0FD7 /* AgentSemanticNotificationDeliveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F2C0D107664F88CAE6E4E45 /* AgentSemanticNotificationDeliveryTests.swift */; };
 		D3610B010000000000000001 /* AgentSessionAutoResumeSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3610B010000000000000002 /* AgentSessionAutoResumeSettingsTests.swift */; };
@@ -5134,6 +5136,8 @@
 		B480A9CB272A3B2E622BF2C3 /* AgentReviewPairingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentReview/AgentReviewPairingStore.swift; sourceTree = "<group>"; };
 		0FBE50E36F1B1B4486B46917 /* AgentReviewSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentReview/AgentReviewSession.swift; sourceTree = "<group>"; };
 		847C872938910C88E0995CD0 /* AgentReviewSessionDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentReview/AgentReviewSessionDirectory.swift; sourceTree = "<group>"; };
+		0F6FCFB1F4CB44A9FB8D1141 /* AgentReviewSidebarSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentReview/AgentReviewSidebarSummary.swift; sourceTree = "<group>"; };
+		CCB5617231458588BD7129F3 /* AgentReviewSidebarSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AgentReviewSidebarSummaryTests.swift"; sourceTree = "<group>"; };
 		5DCA61DA869BFE0D3A73EBE3 /* AgentReviewSnapshotter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentReview/AgentReviewSnapshotter.swift; sourceTree = "<group>"; };
 		2F2C0D107664F88CAE6E4E45 /* AgentSemanticNotificationDeliveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AgentSemanticNotificationDeliveryTests.swift"; sourceTree = "<group>"; };
 		D3610B010000000000000002 /* AgentSessionAutoResumeSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSessionAutoResumeSettingsTests.swift; sourceTree = "<group>"; };
@@ -12778,6 +12782,7 @@
 				E3F43526C901A1828F78BA91 /* PersonalProjectActions.swift */,
 				D31A52F27E9978833E586A1D /* PersonalProjectMenu.swift */,
 				4F0890CFB2CCAC77446E6E49 /* SidebarSubagentNesting.swift */,
+				0F6FCFB1F4CB44A9FB8D1141 /* AgentReviewSidebarSummary.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -14440,6 +14445,7 @@
 				BD53A358641BB8FEB3CA6203 /* PersonalAgentLaunchCommandBuilderTests.swift */,
 				ECAB7ED2B0BB3735FB0999AC /* AgentReviewCoordinatorTests.swift */,
 				DF8EDA440EB4A631408D7525 /* AgentReviewEngineTests.swift */,
+				CCB5617231458588BD7129F3 /* AgentReviewSidebarSummaryTests.swift */,
 			);
 			path = cmuxTests;
 			sourceTree = "<group>";
@@ -15432,6 +15438,7 @@
 				F5AB72647B3261FF3883CB67 /* AgentReviewPairingStore.swift in Sources */,
 				BF2718EE683048BA5BA334AA /* AgentReviewSession.swift in Sources */,
 				B06B47B194809978CA039BA9 /* AgentReviewSessionDirectory.swift in Sources */,
+				B0B30AC194FED49E49AB6710 /* AgentReviewSidebarSummary.swift in Sources */,
 				5DFC849EFA3C55887CE245EE /* AgentReviewSnapshotter.swift in Sources */,
 				A9E020000000000000000008 /* AgentSessionBridge.swift in Sources */,
 				A9F20000000000000000000B /* AgentSessionBridgeError.swift in Sources */,
@@ -18553,6 +18560,7 @@
 				8837A0010000000000000001 /* AgentResumeReturnShellStartupTests.swift in Sources */,
 				FB627DE49FC1C8768FE6D148 /* AgentReviewCoordinatorTests.swift in Sources */,
 				79207D815C07DD84694807DB /* AgentReviewEngineTests.swift in Sources */,
+				74551D1EBB9DA2E1F3D6E66C /* AgentReviewSidebarSummaryTests.swift in Sources */,
 				42A1CC63848CB4420F2F0FD7 /* AgentSemanticNotificationDeliveryTests.swift in Sources */,
 				D3610B010000000000000001 /* AgentSessionAutoResumeSettingsTests.swift in Sources */,
 				D3610B020000000000000001 /* AgentSessionAutoResumeSwiftTests.swift in Sources */,

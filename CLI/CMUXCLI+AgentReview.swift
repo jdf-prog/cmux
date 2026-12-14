@@ -7,7 +7,7 @@ extension CMUXCLI {
         String(localized: "cli.help.agentReview", defaultValue: """
         Usage: cmux agent review candidates [--worker <target>] [--json]
                cmux agent review pair <reviewer> [--worker <target>] [--allow-cross-project] [--rounds <n>] [--quiet] [--json]
-               cmux agent review checkpoint --summary <text> [--tests <text>] [--worker <target>] [--json]
+               cmux agent review checkpoint --summary <text> [--tests <text>] [--include-untracked] [--worker <target>] [--json]
                cmux agent review list [--all] [--json]
                cmux agent review unpair [<pairing-id>] [--worker <target>] [--json]
                cmux agent review reset <pairing-id> [--json]
@@ -86,6 +86,7 @@ extension CMUXCLI {
             guard let summary, !summary.isEmpty else { throw CLIError(message: Self.agentReviewHelp) }
             params["summary"] = summary
             if let tests { params["tests"] = tests }
+            if rest.contains("--include-untracked") { params["include_untracked"] = true }
             let payload = try client.sendV2(method: "agent.review.checkpoint", params: params)
             try printAgentReview(payload, jsonOutput: jsonOutput, lines: Self.agentReviewCheckpointLines)
         case "list":
@@ -180,6 +181,13 @@ extension CMUXCLI {
                 localized: "cli.agentReview.notImmutable",
                 defaultValue: "No git snapshot could be taken here, so the reviewer sees the files as they are when it reads them."
             ))
+        }
+        if let leftOut = payload["untracked_left_out"] as? Int, leftOut > 0 {
+            lines.append("\(leftOut) untracked file(s) were left out. Add --include-untracked to send them too.")
+        }
+        let sensitive = payload["sensitive_files"] as? [String] ?? []
+        if !sensitive.isEmpty {
+            lines.append("These included files look sensitive, check them: \(sensitive.joined(separator: ", "))")
         }
         for result in payload["results"] as? [[String: Any]] ?? [] {
             let reviewer = result["reviewer_title"] as? String ?? "?"
