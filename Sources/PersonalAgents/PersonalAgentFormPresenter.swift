@@ -1,22 +1,12 @@
 import AppKit
 import Foundation
+import SwiftUI
 
 /// The New Agent form: which harness, and the options that harness takes.
-///
-/// Fields a harness does not support are disabled rather than hidden, so the
-/// form keeps one shape. Every menu's first entry means "the tool's own
-/// default", which adds no flag to the command.
 @MainActor
 final class PersonalAgentFormPresenter: NSObject {
     private let harnesses: [PersonalAgentHarness]
     private let directory: String
-
-    private let harnessPopup = NSPopUpButton()
-    private let nameField = NSTextField()
-    private let modelField = NSTextField()
-    private let permissionPopup = NSPopUpButton()
-    private let effortPopup = NSPopUpButton()
-    private let promptField = NSTextField()
 
     init(harnesses: [PersonalAgentHarness], directory: String) {
         self.harnesses = harnesses
@@ -35,28 +25,38 @@ final class PersonalAgentFormPresenter: NSObject {
             )
             return nil
         }
-        let alert = NSAlert()
-        alert.messageText = String(localized: "personalAgent.form.title", defaultValue: "New Agent")
-        alert.informativeText = String(
-            format: String(localized: "personalAgent.form.directory", defaultValue: "Starts in %@"),
-            (directory as NSString).abbreviatingWithTildeInPath
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 496, height: 450),
+            styleMask: [.titled, .fullSizeContentView],
+            backing: .buffered, defer: false
         )
-        alert.addButton(withTitle: String(localized: "personalAgent.form.start", defaultValue: "Start"))
-        alert.addButton(withTitle: String(localized: "personalAgent.form.cancel", defaultValue: "Cancel"))
-        alert.accessoryView = makeForm()
-        harnessChanged()
-        guard alert.runCmuxModal() == .alertFirstButtonReturn else { return nil }
-
-        let harness = selectedHarness
-        return PersonalAgentLaunchRequest(
-            harnessID: harness.id,
-            name: nameField.isEnabled ? nameField.stringValue : "",
-            model: modelField.isEnabled ? modelField.stringValue : "",
-            workingDirectory: directory,
-            permissionMode: selection(of: permissionPopup),
-            effort: selection(of: effortPopup),
-            initialPrompt: promptField.isEnabled ? promptField.stringValue : ""
-        )
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.title = String(localized: "personalAgent.form.title", defaultValue: "New Agent")
+        panel.isReleasedWhenClosed = false
+        var result: PersonalAgentLaunchRequest?
+        let form = PersonalAgentForm(harnesses: harnesses, directory: directory) { request in
+            result = request
+            if let parent = panel.sheetParent {
+                parent.endSheet(panel)
+            } else {
+                NSApp.stopModal()
+            }
+        }
+        let host = NSHostingView(rootView: form)
+        panel.contentView = host
+        panel.setContentSize(host.fittingSize)
+        defer {
+            panel.orderOut(nil)
+            panel.contentView = nil
+        }
+        if let window = NSApp.cmuxMainWindowForModalPresentation(), window.attachedSheet == nil {
+            window.beginSheet(panel) { _ in NSApp.stopModal() }
+        } else {
+            panel.center()
+        }
+        NSApp.runModal(for: panel)
+        return result
     }
 
     static func showMessage(_ title: String, detail: String) {
@@ -82,74 +82,220 @@ final class PersonalAgentFormPresenter: NSObject {
             )
         }
     }
+}
 
-    private var selectedHarness: PersonalAgentHarness {
-        harnesses[max(0, min(harnessPopup.indexOfSelectedItem, harnesses.count - 1))]
-    }
+/// Keep each CLI's inputs separate. Switching tools must not accidentally
+/// submit a prompt, model override or permission choice from another CLI.
+@MainActor
+struct PersonalAgentForm: View {
+    let harnesses: [PersonalAgentHarness]
+    let directory: String
+    let finish: (PersonalAgentLaunchRequest?) -> Void
 
-    /// The chosen value of an options menu; the first entry is "default".
-    private func selection(of popup: NSPopUpButton) -> String {
-        guard popup.isEnabled, popup.indexOfSelectedItem > 0 else { return "" }
-        return popup.selectedItem?.representedObject as? String ?? ""
-    }
-
-    private func makeForm() -> NSView {
-        harnessPopup.addItems(withTitles: harnesses.map(\.displayName))
-        harnessPopup.target = self
-        harnessPopup.action = #selector(harnessChanged)
-        nameField.placeholderString = String(
-            localized: "personalAgent.form.name.placeholder", defaultValue: "Optional"
-        )
-        modelField.placeholderString = String(
-            localized: "personalAgent.form.model.placeholder", defaultValue: "Tool default"
-        )
-        promptField.placeholderString = String(
-            localized: "personalAgent.form.prompt.placeholder", defaultValue: "Optional first message"
-        )
-        let rows: [(String, NSView)] = [
-            (String(localized: "personalAgent.form.agent", defaultValue: "Agent"), harnessPopup),
-            (String(localized: "personalAgent.form.name", defaultValue: "Name"), nameField),
-            (String(localized: "personalAgent.form.model", defaultValue: "Model"), modelField),
-            (String(localized: "personalAgent.form.permission", defaultValue: "Permissions"), permissionPopup),
-            (String(localized: "personalAgent.form.effort", defaultValue: "Effort"), effortPopup),
-            (String(localized: "personalAgent.form.prompt", defaultValue: "Prompt"), promptField),
-        ]
-        let grid = NSGridView(views: rows.map { [NSTextField(labelWithString: $0.0), $0.1] })
-        grid.column(at: 0).xPlacement = .trailing
-        grid.rowAlignment = .firstBaseline
-        grid.rowSpacing = 8
-        grid.columnSpacing = 8
-        grid.translatesAutoresizingMaskIntoConstraints = false
-        for row in rows {
-            row.1.translatesAutoresizingMaskIntoConstraints = false
-            row.1.widthAnchor.constraint(equalToConstant: 260).isActive = true
+    // Resolve the UI only. Never inspect another app's database or login files.
+    private let switchApp: URL? = {
+        let identifiers = ["com.jdfprog.ccswitch.personal", "com.ccswitch.desktop"]
+        for id in identifiers {
+            if let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
+                return app.bundleURL
+            }
         }
-        let container = NSView(frame: NSRect(x: 0, y: 0, width: 360, height: 190))
-        container.addSubview(grid)
-        NSLayoutConstraint.activate([
-            grid.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            grid.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor),
-            grid.topAnchor.constraint(equalTo: container.topAnchor),
-        ])
-        return container
-    }
-
-    @objc private func harnessChanged() {
-        let harness = selectedHarness
-        nameField.isEnabled = harness.sessionNameFlag != nil
-        modelField.isEnabled = harness.modelFlag != nil
-        promptField.isEnabled = harness.acceptsInitialPrompt
-        fill(permissionPopup, with: harness.permissionFlag == nil ? [] : harness.permissionModes)
-        fill(effortPopup, with: harness.effortArguments.isEmpty ? [] : harness.effortLevels)
-    }
-
-    private func fill(_ popup: NSPopUpButton, with values: [String]) {
-        popup.removeAllItems()
-        popup.addItem(withTitle: String(localized: "personalAgent.form.default", defaultValue: "Tool default"))
-        for value in values {
-            popup.addItem(withTitle: value)
-            popup.lastItem?.representedObject = value
+        for id in identifiers {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { return url }
         }
-        popup.isEnabled = !values.isEmpty
+        return nil
+    }()
+
+    @State private var selected = 0
+    @State private var drafts: [String: PersonalAgentLaunchRequest] = [:]
+    private var agent: PersonalAgentHarness { harnesses[selected] }
+    private var draft: PersonalAgentLaunchRequest {
+        drafts[agent.id] ?? PersonalAgentLaunchRequest(harnessID: agent.id, workingDirectory: directory)
+    }
+
+    private func binding(_ key: WritableKeyPath<PersonalAgentLaunchRequest, String>) -> Binding<String> {
+        let initial = draft
+        return Binding(
+            get: { (drafts[initial.harnessID] ?? initial)[keyPath: key] },
+            set: { drafts[initial.harnessID, default: initial][keyPath: key] = $0 }
+        )
+    }
+
+    private var validation: String? {
+        do {
+            _ = try PersonalAgentLaunchCommandBuilder().launch(for: draft)
+            return nil
+        } catch let error as PersonalAgentLaunchCommandBuilder.Failure {
+            return PersonalAgentFormPresenter.message(for: error)
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private var toolDefault: String {
+        String(localized: "personalAgent.form.default", defaultValue: "Tool default")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(String(localized: "personalAgent.form.title", defaultValue: "New Agent"))
+                    .font(.title2.weight(.semibold))
+                Label {
+                    Text(verbatim: (directory as NSString).abbreviatingWithTildeInPath)
+                        .lineLimit(1).truncationMode(.middle)
+                } icon: { Image(systemName: "folder") }
+                .foregroundStyle(.secondary)
+                .help(directory)
+            }
+            HStack(spacing: 8) {
+                ForEach(harnesses.indices.prefix(2), id: \.self) { index in
+                    choice(index)
+                }
+                if harnesses.count > 2 {
+                    Menu {
+                        ForEach(2..<harnesses.count, id: \.self) { index in
+                            Button(harnesses[index].displayName) { selected = index }
+                        }
+                    } label: {
+                        if selected >= 2 {
+                            Text(verbatim: agent.displayName)
+                        } else {
+                            Image(systemName: "ellipsis")
+                        }
+                    }
+                    .fixedSize()
+                    .accessibilityLabel(String(localized: "personalAgent.form.agent", defaultValue: "Agent"))
+                }
+            }
+            options.id(agent.id)
+            if let validation {
+                Label(validation, systemImage: "exclamationmark.circle")
+                    .font(.callout).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            HStack {
+                Text(verbatim: agent.executableName)
+                    .font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
+                Spacer()
+                Button(String(localized: "personalAgent.form.cancel", defaultValue: "Cancel")) {
+                    finish(nil)
+                }.keyboardShortcut(.cancelAction)
+                Button(String(localized: "personalAgent.form.start", defaultValue: "Start")) {
+                    if validation == nil { finish(draft) }
+                }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(validation != nil)
+            }.controlSize(.large)
+        }
+        .padding(24)
+        .frame(width: 496)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func choice(_ index: Int) -> some View {
+        let tool = harnesses[index]
+        let active = selected == index
+        return Button { selected = index } label: {
+            HStack(spacing: 8) {
+                if let asset = tool.iconAssetName, let image = NSImage(named: asset) {
+                    Image(nsImage: image).resizable().scaledToFit().frame(width: 19, height: 19)
+                } else {
+                    Image(systemName: "terminal")
+                }
+                Text(verbatim: tool.displayName).fontWeight(.medium)
+                Spacer(minLength: 0)
+                if active { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
+            }
+            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 42)
+            .background(Color.accentColor.opacity(active ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(active ? Color.accentColor : Color.secondary.opacity(0.3)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private func field<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.callout.weight(.medium)).foregroundStyle(.secondary)
+            content().accessibilityLabel(title)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func menu(_ title: String, _ values: [String], _ key: WritableKeyPath<PersonalAgentLaunchRequest, String>) -> some View {
+        field(title) {
+            Picker(title, selection: binding(key)) {
+                Text(toolDefault).tag("")
+                ForEach(values, id: \.self) { Text(verbatim: $0).tag($0) }
+            }.labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private var options: some View {
+        // The workspace title remains useful even if the CLI has no naming flag.
+        HStack(spacing: 14) {
+            field(String(localized: "personalAgent.form.name", defaultValue: "Name")) {
+                TextField(String(localized: "personalAgent.form.name.placeholder", defaultValue: "Optional"), text: binding(\.name))
+            }
+            if agent.modelFlag != nil {
+                field(String(localized: "personalAgent.form.model", defaultValue: "Model")) {
+                    TextField(String(localized: "personalAgent.form.model.placeholder", defaultValue: "Tool default"), text: binding(\.model))
+                }
+            }
+        }.textFieldStyle(.roundedBorder).controlSize(.large)
+        if let switchApp, agent.id == "claude" || agent.id == "codex" {
+            HStack(spacing: 8) {
+                Text(draft.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? String(localized: "personalAgent.form.cliConfig", defaultValue: "Uses the current CLI configuration")
+                    : String(localized: "personalAgent.form.modelOverride", defaultValue: "Model override for this session"))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button {
+                    NSWorkspace.shared.openApplication(at: switchApp, configuration: .init()) { _, error in
+                        if error != nil { DispatchQueue.main.async { NSSound.beep() } }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(verbatim: switchApp.deletingPathExtension().lastPathComponent)
+                        Image(systemName: "arrow.up.right")
+                    }
+                }.buttonStyle(.link).fixedSize()
+            }
+            .font(.callout)
+        }
+        if agent.permissionFlag != nil || !agent.effortArguments.isEmpty {
+            HStack(spacing: 14) {
+                if agent.permissionFlag != nil {
+                    menu(String(localized: "personalAgent.form.permission", defaultValue: "Permissions"), agent.permissionModes, \.permissionMode)
+                }
+                if !agent.effortArguments.isEmpty {
+                    menu(String(localized: "personalAgent.form.effort", defaultValue: "Effort"), agent.effortLevels, \.effort)
+                }
+            }.controlSize(.large)
+        }
+        if agent.acceptsInitialPrompt {
+            field(String(localized: "personalAgent.form.prompt", defaultValue: "Prompt")) {
+                ZStack(alignment: .topLeading) {
+                    if draft.initialPrompt.isEmpty {
+                        Text(String(localized: "personalAgent.form.prompt.placeholder", defaultValue: "Optional first message"))
+                            .foregroundStyle(.tertiary)
+                            .padding(.leading, 5)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                    TextEditor(text: binding(\.initialPrompt))
+                        .font(.body)
+                        .scrollContentBackground(.hidden)
+                        .frame(height: 76)
+                }
+                .padding(10)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.25)))
+            }
+        } else {
+            Text(toolDefault).foregroundStyle(.secondary)
+        }
     }
 }
