@@ -1,0 +1,105 @@
+---
+name: cmux-subagents
+description: Hand bounded, mechanical work to a cheap or free model instead of spending the main agent's quota. Covers which work to delegate, finding the cheapest tool-capable models in the live OpenRouter catalog, running one as a headless subagent with the key saved in CC Switch, and running one as a visible cmux session that reports back by agent message. Use when the user asks to save credits or cost, to use a cheaper model or a subagent, or when a task is mostly polling, reading logs, checking numbers or reformatting output.
+---
+
+# Cheap subagents
+
+Keep the main agent's quota for work that needs judgment. Polling, reading logs,
+checking numbers and reformatting output go to a cheaper model running as a
+separate process. The main agent writes the brief, checks the answer and stays
+responsible for it.
+
+## Decide whether to delegate
+
+Delegate when all of these hold:
+
+- The task has a clear edge and a checkable answer, such as a status, a count or a list.
+- It needs no decision the user would hold the main agent to.
+- Nothing in it is secret or private (see [What never leaves](#what-never-leaves)).
+- Writing the brief costs less than doing the work.
+
+Do it yourself when the task is a handful of tool calls, when it needs this
+conversation's context, or when a wrong answer would be acted on without a check.
+
+## Pick a model
+
+Prices and free tiers change weekly, so this skill keeps no price table. Read
+the live catalog; it needs no key:
+
+```bash
+python3 scripts/models.py --free            # free models that can call tools
+python3 scripts/models.py --max-price 0.2   # input price up to 0.20 USD per million tokens
+python3 scripts/models.py --match deepseek
+```
+
+The list is sorted by price, not by ability. To choose within it:
+
+- Prefer a model the user has named, or one recorded as working in the user's own notes or skills.
+- Free tiers have daily limits and answer 429 when exhausted. Fall back to the next paid model instead of retrying.
+- A model that has not been tried gets a one-step task first. Many cheap models handle one tool call well and drift on long chains.
+- After two runs that wander or loop, move up one tier. Do not keep paying for retries.
+
+## Where the key comes from
+
+`scripts/run.sh` uses `OPENROUTER_API_KEY` when it is set. Otherwise it reads the
+OpenRouter provider saved in [CC Switch](https://github.com/farion1231/cc-switch)
+(`~/.cc-switch/cc-switch.db`, opened read-only). To use a specific saved provider,
+set `CMUX_SUBAGENT_PROVIDER` to its name.
+
+- The key is placed only in the child process's environment. Never print it, write it to a file or pass it on a command line.
+- Do not switch CC Switch's active provider to reach a cheap model. That moves the user's main session to it as well.
+- A saved provider's default model can be expensive, so always name the model.
+- With no key from either source, say so and ask the user to add an OpenRouter provider in CC Switch. Do not look for keys elsewhere.
+
+## Run a headless subagent
+
+```bash
+scripts/run.sh <model-id> "<brief>" --allowedTools "Read" "Bash(tail:*)"
+```
+
+This starts `claude -p` on the chosen model and prints its answer. Arguments
+after the brief go to `claude` unchanged.
+
+- Allow only the tools the task needs. Never pass a flag that skips permission prompts.
+- It runs in an empty temporary directory, so the subagent does not pay to read this project's instructions. Give absolute paths in the brief. Set `CMUX_SUBAGENT_HERE=1` only when the task needs the project's own instructions.
+- Claude Code warns that it does not recognize the model and assumes a large context window. That is expected.
+- One task per run. State the output format in the brief, for example "Answer with three lines: status, count, first error."
+
+## Run a visible subagent in cmux
+
+Use a visible session when the user wants to watch or steer the subagent, or
+when the task runs long enough that they may want to stop it:
+
+```bash
+cmux new-workspace --name "sub: check logs" --cwd "$PWD" \
+  --command "/absolute/path/to/scripts/run.sh <model-id> '<brief>'"
+```
+
+The session appears in the sidebar beside the caller. Ask it to send its result
+back with `cmux agent message <caller workspace> "<result>"`, which is delivered
+through the caller's inbox, so the caller does not poll. Close the workspace when
+the result has arrived. Find the installed commands and flags with
+`cmux new-workspace --help` and `cmux agent message --help`.
+
+## Treat the answer as unverified
+
+- Recheck any number or claim before it reaches the user or drives an action.
+- A subagent supplies material. Conclusions and reports come from the main agent.
+- Say in the report which parts a subagent produced when that affects how far they can be trusted.
+
+## What never leaves
+
+A subagent on OpenRouter sends its input to OpenRouter and to the model's
+provider. Do not delegate:
+
+- Private or regulated data: personal records, patient data, customer data, unpublished research data. Aggregate counts are fine.
+- Tokens, passwords, keys and connection material.
+- Decisions that spend money or shared resources, such as submitting compute jobs or placing orders.
+- Anything irreversible: deleting, overwriting, pushing, publishing, sending messages.
+
+## Cost
+
+Paid models bill the user's OpenRouter account. Keep one task to a few cents,
+and tell the user before a batch that could cost more. If free models are enough
+for the task, use them.

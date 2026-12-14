@@ -47,6 +47,7 @@ parsing, test compilation, executed tests and runtime evidence.
 | Build a custom sidebar | [cmux-custom-sidebar](cmux-custom-sidebar/SKILL.md) |
 | Diagnose installed hooks, settings, restore or socket access | [cmux-diagnostics](cmux-diagnostics/SKILL.md) |
 | Display a Markdown file in a viewer | [cmux-markdown](cmux-markdown/SKILL.md) |
+| Hand mechanical work to a cheap or free model | [cmux-subagents](cmux-subagents/SKILL.md) |
 
 Start with diagnostics for a user's broken installation; use debugging when
 investigating or changing the source implementation. Similarly, Cloud VM operations
