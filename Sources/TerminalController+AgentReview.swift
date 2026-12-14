@@ -158,6 +158,15 @@ extension TerminalController {
                     case .roundLimitReached(let limit):
                         payload["outcome"] = "round_limit_reached"
                         payload["round_limit"] = limit
+                    case .paused(let pause):
+                        payload["outcome"] = "paused"
+                        payload["paused_reason"] = pause.kind.rawValue
+                        payload["paused_session"] = pause.title
+                    }
+                    if let pause = report.paused[id] {
+                        payload["outcome"] = "paused"
+                        payload["paused_reason"] = pause.kind.rawValue
+                        payload["paused_session"] = pause.title
                     }
                     if let reason = report.ended[id] { payload["ended_reason"] = reason }
                     return payload
@@ -215,6 +224,8 @@ extension TerminalController {
             return .err(code: "unsupported", message: "Remote sessions cannot be paired yet.", data: nil)
         case .reviewerCannotReceive:
             return .err(code: "blocked", message: "Agent messages are turned off for the reviewer.", data: nil)
+        case .sessionGone(let title):
+            return .err(code: "not_found", message: "\"\(title)\" hosts no agent session right now.", data: nil)
         case .pairing(.sameSession):
             return .err(code: "invalid_params", message: "A session cannot review itself.", data: nil)
         case .pairing(.alreadyPaired(let id)):
@@ -265,6 +276,8 @@ extension TerminalController {
             "short_id": pairing.shortId,
             "active": pairing.isActive,
             "ended_reason": pairing.endedReason ?? NSNull(),
+            "paused_reason": pairing.pause?.kind.rawValue ?? NSNull(),
+            "paused_session": pairing.pause?.title ?? NSNull(),
             "worker_surface_id": pairing.worker.surfaceId,
             "worker_title": pairing.worker.title,
             "reviewer_surface_id": pairing.reviewer.surfaceId,

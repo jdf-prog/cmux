@@ -167,6 +167,7 @@ extension CMUXCLI {
         if let pending = label("pending") { parts.append("waiting \(pending)") }
         if let reviewed = label("last_reviewed") { parts.append("reviewed \(reviewed)") }
         if let failure = pairing["last_failure"] as? String { parts.append("failed: \(failure)") }
+        if let session = pairing["paused_session"] as? String { parts.append("paused: confirm \"\(session)\" in cmux") }
         if pairing["active"] as? Bool == false {
             parts.append("ended: \(pairing["ended_reason"] as? String ?? "")")
         }
@@ -201,6 +202,12 @@ extension CMUXCLI {
                 lines.append("Nothing changed since the version \(reviewer) already has (\(version)). No request sent.")
             case "round_limit_reached":
                 lines.append("Review round limit (\(result["round_limit"] as? Int ?? 0)) reached with \(reviewer). A person must run: cmux agent review reset \(result["pairing_id"] as? String ?? "")")
+            case "paused":
+                let session = result["paused_session"] as? String ?? "?"
+                let why = result["paused_reason"] as? String == "changed"
+                    ? "\"\(session)\" now runs a different agent conversation than the one that was paired"
+                    : "cmux cannot tell whether \"\(session)\" still runs the conversation that was paired"
+                lines.append("Pairing with \(reviewer) is paused: \(why). No request sent. A person resumes it from the session's row menu in cmux.")
             case "pairing_ended":
                 lines.append("Pairing with \(reviewer) ended: \(result["ended_reason"] as? String ?? ""). No request sent.")
             default:

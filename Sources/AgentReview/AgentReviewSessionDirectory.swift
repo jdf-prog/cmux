@@ -33,7 +33,10 @@ struct AgentReviewSessionDirectory {
                     directory: workspace.panelDirectories[panelId] ?? workspace.currentDirectory,
                     branch: (workspace.panelGitBranches[panelId] ?? workspace.gitBranch)?.branch,
                     isRemote: workspace.isRemoteWorkspace,
-                    canReceiveMessages: messagesEnabled && !receivingOff
+                    canReceiveMessages: messagesEnabled && !receivingOff,
+                    sessionId: SharedLiveAgentIndex.shared.snapshot(
+                        workspaceId: workspace.id, panelId: panelId
+                    )?.sessionId
                 ))
             }
         }

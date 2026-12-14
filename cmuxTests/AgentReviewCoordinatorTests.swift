@@ -28,8 +28,16 @@ import Testing
                 Self.session("WORKER", title: "Fix login", directory: root.path),
                 Self.session("REVIEWER", title: "Review", directory: root.path),
             ]
+            start()
+        }
+
+        private let storeURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("cmux-review-pairings-\(UUID().uuidString).json")
+
+        /// Builds the coordinator from what is on disk, as a launch does.
+        func start() {
             coordinator = AgentReviewCoordinator(
-                store: AgentReviewPairingStore(fileURL: nil),
+                store: AgentReviewPairingStore(fileURL: storeURL),
                 sessions: { [unowned self] in self.sessions },
                 send: { [unowned self] draft in
                     let message = try self.messages.append(draft)
@@ -213,19 +221,88 @@ import Testing
         #expect(fixture.inbox("REVIEWER").first?.body.contains("2 untracked file(s)") == true)
     }
 
-    @Test func aReusedReviewerSurfaceEndsThePairingInsteadOfReceivingTheRequest() async throws {
+    @Test func aReusedReviewerSurfacePausesThePairingInsteadOfReceivingTheRequest() async throws {
         let fixture = try Fixture()
         try fixture.initRepository()
         let pairing = try await fixture.coordinator.pair(
             workerSurface: "WORKER", reviewerSurface: "REVIEWER", notifyWorker: false
         )
-        // The reviewer's surface now runs a different agent.
+        // The reviewer surface now runs a different agent.
         fixture.sessions[1] = Fixture.session("REVIEWER", title: "Review", directory: fixture.root.path, harness: "codex")
         try fixture.write("app.txt", "changed\n")
-        let report = try await fixture.coordinator.checkpoint(workerSurface: "WORKER", summary: "v1", testSummary: nil)
-        #expect(report.ended[pairing.id] != nil)
+        let report = try await fixture.coordinator.checkpoint(workerSurface: "WORKER", summary: "s", testSummary: nil)
+        #expect(report.paused[pairing.id]?.kind == .changed)
+        #expect(report.ended.isEmpty)
         #expect(fixture.inbox("REVIEWER").isEmpty)
-        #expect(fixture.coordinator.pairings.first?.isActive == false)
+        // Paused, not ended, and the round was not spent.
+        #expect(fixture.coordinator.pairings.first?.isActive == true)
+        #expect(fixture.coordinator.pairings.first?.roundsUsed == 0)
+        #expect(fixture.coordinator.pairings.first?.inFlight == nil)
+    }
+
+    @Test func afterARestartAPairingSendsOnlyWhenBothConversationsAreTheOnesThatWerePaired() async throws {
+        let fixture = try Fixture()
+        try fixture.initRepository()
+        fixture.sessions[0].sessionId = "worker-conversation"
+        fixture.sessions[1].sessionId = "reviewer-conversation"
+        let pairing = try await fixture.coordinator.pair(
+            workerSurface: "WORKER", reviewerSurface: "REVIEWER", notifyWorker: false
+        )
+
+        // Same conversations after the restart: the request goes out.
+        fixture.start()
+        try fixture.write("app.txt", "one\n")
+        var report = try await fixture.coordinator.checkpoint(workerSurface: "WORKER", summary: "one", testSummary: nil)
+        #expect(report.paused.isEmpty)
+        #expect(fixture.inbox("REVIEWER").count == 1)
+
+        // The reviewer surface now runs another conversation of the same agent.
+        try fixture.reviewerReplies(to: try #require(fixture.inbox("REVIEWER").first), "ok")
+        fixture.start()
+        fixture.sessions[1].sessionId = "someone-else"
+        try fixture.write("app.txt", "two\n")
+        report = try await fixture.coordinator.checkpoint(workerSurface: "WORKER", summary: "two", testSummary: nil)
+        #expect(report.paused[pairing.id] == AgentReviewPause(kind: .changed, title: "Review"))
+        #expect(fixture.inbox("REVIEWER").count == 1)
+
+        // While paused a checkpoint sends nothing and says why.
+        try fixture.write("app.txt", "three\n")
+        report = try await fixture.coordinator.checkpoint(workerSurface: "WORKER", summary: "three", testSummary: nil)
+        #expect(report.outcomes[pairing.id] == .paused(AgentReviewPause(kind: .changed, title: "Review")))
+        #expect(fixture.inbox("REVIEWER").count == 1)
+
+        // A person rebinds. Nothing is replayed; the next checkpoint is sent.
+        let rebound = try fixture.coordinator.rebind(pairingID: pairing.id)
+        #expect(rebound.pause == nil)
+        #expect(rebound.reviewer.sessionId == "someone-else")
+        #expect(fixture.inbox("REVIEWER").count == 1)
+        try fixture.write("app.txt", "four\n")
+        report = try await fixture.coordinator.checkpoint(workerSurface: "WORKER", summary: "four", testSummary: nil)
+        #expect(report.paused.isEmpty)
+        #expect(fixture.inbox("REVIEWER").count == 2)
+    }
+
+    @Test func afterARestartAPairingWithNothingToCompareIsPausedNotEnded() async throws {
+        let fixture = try Fixture()
+        try fixture.initRepository()
+        // No conversation ids were known when the sessions were paired.
+        let pairing = try await fixture.coordinator.pair(
+            workerSurface: "WORKER", reviewerSurface: "REVIEWER", notifyWorker: false
+        )
+        fixture.start()
+        try fixture.write("app.txt", "one\n")
+        let report = try await fixture.coordinator.checkpoint(workerSurface: "WORKER", summary: "one", testSummary: nil)
+        #expect(report.paused[pairing.id]?.kind == .unverified)
+        #expect(fixture.inbox("REVIEWER").isEmpty)
+        #expect(fixture.coordinator.pairings.first?.isActive == true)
+
+        // Rebinding needs both surfaces to host an agent session.
+        let reviewer = fixture.sessions.removeLast()
+        #expect(throws: AgentReviewCoordinator.Failure.sessionGone(title: "Review")) {
+            try fixture.coordinator.rebind(pairingID: pairing.id)
+        }
+        fixture.sessions.append(reviewer)
+        #expect(try fixture.coordinator.rebind(pairingID: pairing.id).pause == nil)
     }
 
     @Test func aDirectoryWithoutGitIsReviewedWithAnHonestLabel() async throws {

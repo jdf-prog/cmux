@@ -682384,6 +682384,167 @@
           }
         }
       }
+    },
+    "agentReview.rebind.changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” now runs a different agent conversation than the one that was paired."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”では、ペアリングしたときとは別のエージェント会話が動いています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”现在运行的 agent 对话和配对时的不是同一个。"
+          }
+        }
+      }
+    },
+    "agentReview.rebind.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume Pairing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリングを再開"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复配对"
+          }
+        }
+      }
+    },
+    "agentReview.rebind.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resuming pairs “%1$@” and “%2$@” as they are now. Nothing is sent until the worker asks for a review again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再開すると、“%1$@”と“%2$@”を現在の状態のままペアリングします。ワーカーが再度レビューを依頼するまで何も送信されません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复后，会按“%1$@”和“%2$@”当前的状态重新配对。在 Worker 再次请求审阅之前不会发送任何内容。"
+          }
+        }
+      }
+    },
+    "agentReview.rebind.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume this review pairing?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このレビューのペアリングを再開しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复这组审阅配对？"
+          }
+        }
+      }
+    },
+    "agentReview.rebind.unverified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cmux cannot tell whether “%@” still runs the conversation that was paired, for example after a restart."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再起動後などのため、“%@”がペアリングしたときの会話をまだ実行しているか cmux では判断できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cmux 无法确认“%@”运行的是否还是配对时的那个对话，例如在重启之后。"
+          }
+        }
+      }
+    },
+    "agentReview.sidebar.paused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review with %@ paused: confirm sessions"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ とのレビューは一時停止中：セッションを確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与 %@ 的审阅已暂停：请确认会话"
+          }
+        }
+      }
+    },
+    "agentReview.menu.rebind": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume Review with “%@”…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”とのレビューを再開…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复与“%@”的审阅…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

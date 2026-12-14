@@ -70,6 +70,16 @@ import Testing
         #expect(summary?.text.contains("reviewer closed") == true)
     }
 
+    @Test func aPausedPairingSaysSoOnBothRowsAheadOfEverythingElse() {
+        var paused = pairing()
+        paused.inFlight = checkpoint(2)
+        paused.pause = AgentReviewPause(kind: .unverified, title: "Review")
+        let rows = AgentReviewSidebarSummary.summaries(pairings: [paused])
+        #expect(rows["WS-W"]?.text == "Review with Review paused: confirm sessions")
+        #expect(rows["WS-R"]?.text == "Review with Fix login paused: confirm sessions")
+        #expect(rows["WS-W"]?.icon == "pause.circle")
+    }
+
     @Test func sessionsWithTheSameTitleAreToldApartByShortId() {
         func session(_ id: String, _ title: String) -> AgentReviewSession {
             AgentReviewSession(

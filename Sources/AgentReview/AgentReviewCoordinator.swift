@@ -31,6 +31,8 @@ final class AgentReviewCoordinator {
         case notPaired
         case remoteSessionUnsupported
         case reviewerCannotReceive
+        /// A surface of the pairing hosts no agent session right now.
+        case sessionGone(title: String)
         case pairing(AgentReviewEngine.PairFailure)
     }
 
@@ -41,6 +43,8 @@ final class AgentReviewCoordinator {
         var outcomes: [String: AgentReviewEngine.CheckpointOutcome]
         /// Pairings ended while handling this checkpoint, with the reason.
         var ended: [String: String]
+        /// Pairings paused while handling this checkpoint. Nothing was sent for them.
+        var paused: [String: AgentReviewPause] = [:]
     }
 
     private(set) var engine: AgentReviewEngine
@@ -53,6 +57,10 @@ final class AgentReviewCoordinator {
     private let composer = AgentReviewMessageComposer()
     private let now: () -> Date
     private let makeID: () -> String
+    /// Pairings a person made or rebound since this process started. Only for
+    /// these may a missing conversation id be filled in from the live session;
+    /// for a pairing loaded from disk that would accept whatever runs there now.
+    private var confirmedThisRun: Set<String> = []
 
     init(
         store: AgentReviewPairingStore,
@@ -166,6 +174,7 @@ final class AgentReviewCoordinator {
         } catch let failure as AgentReviewEngine.PairFailure {
             throw Failure.pairing(failure)
         }
+        confirmedThisRun.insert(pairing.id)
         persist()
         if notifyWorker, worker.canReceiveMessages {
             _ = try? send(AgentMessageDraft(
@@ -197,6 +206,56 @@ final class AgentReviewCoordinator {
         guard let match, let pairing = engine.resetRounds(id: match.id) else { return nil }
         persist()
         return pairing
+    }
+
+    /// A person confirms that the two surfaces of a paused pairing run the
+    /// sessions that should be paired. Nothing is sent: the worker records a
+    /// new checkpoint when it wants a review.
+    @discardableResult
+    func rebind(pairingID: String) throws -> AgentReviewPairing {
+        guard let match = engine.pairings.first(where: {
+            $0.isActive && ($0.id == pairingID || $0.shortId == pairingID.lowercased())
+        }) else { throw Failure.notPaired }
+        let open = sessions()
+        guard let worker = open.first(where: { $0.surfaceId == match.worker.surfaceId }) else {
+            throw Failure.sessionGone(title: match.worker.title)
+        }
+        guard let reviewer = open.first(where: { $0.surfaceId == match.reviewer.surfaceId }) else {
+            throw Failure.sessionGone(title: match.reviewer.title)
+        }
+        guard !worker.isRemote, !reviewer.isRemote else { throw Failure.remoteSessionUnsupported }
+        guard let pairing = engine.rebind(id: match.id, worker: worker.endpoint, reviewer: reviewer.endpoint) else {
+            throw Failure.notPaired
+        }
+        confirmedThisRun.insert(pairing.id)
+        persist()
+        return pairing
+    }
+
+    /// Whether the two surfaces still run what was paired, as far as cmux can tell.
+    ///
+    /// - A different agent or a different conversation id: changed.
+    /// - No agent reported on the surface, or no conversation id to compare
+    ///   for a pairing nobody confirmed in this run: not enough evidence.
+    /// Either way the caller pauses. Nothing here ends a pairing.
+    func identityProblem(of pairing: AgentReviewPairing, open: [AgentReviewSession]) -> AgentReviewPause? {
+        let confirmed = confirmedThisRun.contains(pairing.id)
+        for endpoint in [pairing.worker, pairing.reviewer] {
+            guard let live = open.first(where: { $0.surfaceId == endpoint.surfaceId }) else {
+                return AgentReviewPause(kind: .unverified, title: endpoint.title)
+            }
+            if live.harnessKey != endpoint.harnessKey {
+                return AgentReviewPause(kind: .changed, title: endpoint.title)
+            }
+            if let recorded = endpoint.sessionId, let current = live.sessionId {
+                if recorded != current { return AgentReviewPause(kind: .changed, title: endpoint.title) }
+            } else if !confirmed {
+                // One side of the comparison is missing and nobody has vouched
+                // for this pairing since the app started.
+                return AgentReviewPause(kind: .unverified, title: endpoint.title)
+            }
+        }
+        return nil
     }
 
     // MARK: - Checkpoints
@@ -246,15 +305,21 @@ final class AgentReviewCoordinator {
         perform(result.effects)
         persist()
         var ended: [String: String] = [:]
-        for pairing in engine.pairings where before.contains(pairing.id) && !pairing.isActive {
-            ended[pairing.id] = pairing.endedReason ?? "ended"
+        var paused: [String: AgentReviewPause] = [:]
+        for pairing in engine.pairings where before.contains(pairing.id) {
+            if !pairing.isActive {
+                ended[pairing.id] = pairing.endedReason ?? "ended"
+            } else if let pause = pairing.pause {
+                paused[pairing.id] = pause
+            }
         }
         return CheckpointReport(
             version: snapshot.version,
             isImmutable: snapshot.isImmutable,
             scope: snapshot.scope,
             outcomes: result.outcomes,
-            ended: ended
+            ended: ended,
+            paused: paused
         )
     }
 
@@ -310,17 +375,20 @@ final class AgentReviewCoordinator {
 
     private func sendRequest(pairingID: String, checkpoint: AgentReviewCheckpoint) {
         guard let pairing = engine.pairings.first(where: { $0.id == pairingID }) else { return }
-        // The surface is the address, so check it still hosts the paired agent.
+        // The surface is the address, so check it still runs the conversation
+        // that was paired. When that cannot be shown, pause rather than send to
+        // whatever is there now, and rather than end a pairing that may be fine.
         let open = sessions()
-        for endpoint in [pairing.worker, pairing.reviewer] {
-            let live = open.first { $0.surfaceId == endpoint.surfaceId }
-            if live == nil || live?.harnessKey != endpoint.harnessKey {
-                engine.unpair(
-                    id: pairingID,
-                    reason: "\"\(endpoint.title)\" is no longer the session that was paired"
-                )
-                return
-            }
+        if let problem = identityProblem(of: pairing, open: open) {
+            engine.pause(id: pairingID, problem)
+            return
+        }
+        if confirmedThisRun.contains(pairingID) {
+            engine.learnSessionIds(
+                id: pairingID,
+                worker: open.first { $0.surfaceId == pairing.worker.surfaceId }?.sessionId,
+                reviewer: open.first { $0.surfaceId == pairing.reviewer.surfaceId }?.sessionId
+            )
         }
         do {
             let messageId = try send(AgentMessageDraft(

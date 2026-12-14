@@ -19,6 +19,8 @@ struct AgentReviewSession: Equatable, Sendable {
     var isRemote: Bool
     /// False when agent messages are switched off for it or app-wide.
     var canReceiveMessages: Bool
+    /// The agent's own conversation id, when cmux has seen one for the surface.
+    var sessionId: String? = nil
 
     /// Only Claude Code has a hook that wakes an idle session for a message.
     /// Other harnesses read it at their next prompt or stop.
@@ -30,7 +32,8 @@ struct AgentReviewSession: Equatable, Sendable {
             workspaceId: workspaceId,
             harnessKey: harnessKey,
             title: title,
-            directory: directory
+            directory: directory,
+            sessionId: sessionId
         )
     }
 }

@@ -98,6 +98,17 @@ enum AgentReviewSessionMenu {
                 )
             ) { presenter.requestReview(worker: session) })
         }
+        for pairing in active where pairing.pause != nil
+            && (pairing.worker.surfaceId == session.surfaceId || pairing.reviewer.surfaceId == session.surfaceId) {
+            let other = pairing.worker.surfaceId == session.surfaceId ? pairing.reviewer.title : pairing.worker.title
+            menu.addItem(SidebarRowMenuActionItem(title: String.localizedStringWithFormat(
+                String(
+                    localized: "agentReview.menu.rebind",
+                    defaultValue: "Resume Review with \u{201C}%@\u{201D}\u{2026}"
+                ),
+                other
+            )) { presenter.rebind(pairing) })
+        }
         for pairing in asWorker {
             if pairing.roundsUsed >= pairing.roundLimit {
                 menu.addItem(SidebarRowMenuActionItem(title: String.localizedStringWithFormat(

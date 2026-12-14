@@ -57,6 +57,8 @@ struct AgentReviewEngine: Equatable {
         case coalesced(number: Int, replaced: Int?)
         case unchanged(version: String)
         case roundLimitReached(limit: Int)
+        /// The pairing is paused until a person confirms its sessions.
+        case paused(AgentReviewPause)
     }
 
     struct CheckpointInput: Equatable {
@@ -149,6 +151,41 @@ struct AgentReviewEngine: Equatable {
         activePairings(involvingSurface: surfaceId).compactMap { unpair(id: $0.id, reason: reason) }
     }
 
+    /// Stops a pairing from sending until a person rebinds it. The request in
+    /// flight, if any, is dropped without counting its round, and nothing is
+    /// replayed later: the worker records a new checkpoint after the rebind.
+    @discardableResult
+    mutating func pause(id: String, _ pause: AgentReviewPause) -> AgentReviewPairing? {
+        guard let index = pairings.firstIndex(where: { $0.id == id && $0.isActive }) else { return nil }
+        if pairings[index].inFlight != nil, pairings[index].inFlight?.requestMessageId == nil {
+            pairings[index].roundsUsed = max(0, pairings[index].roundsUsed - 1)
+            pairings[index].inFlight = nil
+        }
+        pairings[index].pending = nil
+        pairings[index].pause = pause
+        return pairings[index]
+    }
+
+    /// A person confirmed which sessions the pairing is between. The endpoints
+    /// are replaced by what those surfaces run now and sending may resume.
+    @discardableResult
+    mutating func rebind(id: String, worker: AgentReviewEndpoint, reviewer: AgentReviewEndpoint) -> AgentReviewPairing? {
+        guard let index = pairings.firstIndex(where: { $0.id == id && $0.isActive }),
+              worker.surfaceId != reviewer.surfaceId else { return nil }
+        pairings[index].worker = worker
+        pairings[index].reviewer = reviewer
+        pairings[index].pause = nil
+        pairings[index].lastFailure = nil
+        return pairings[index]
+    }
+
+    /// Records the conversation id of an endpoint that had none yet.
+    mutating func learnSessionIds(id: String, worker: String?, reviewer: String?) {
+        guard let index = pairings.firstIndex(where: { $0.id == id && $0.isActive }) else { return }
+        if pairings[index].worker.sessionId == nil { pairings[index].worker.sessionId = worker }
+        if pairings[index].reviewer.sessionId == nil { pairings[index].reviewer.sessionId = reviewer }
+    }
+
     /// Lets a person allow more review rounds after the limit was reached.
     @discardableResult
     mutating func resetRounds(id: String) -> AgentReviewPairing? {
@@ -169,6 +206,10 @@ struct AgentReviewEngine: Equatable {
         for index in pairings.indices
         where pairings[index].isActive && pairings[index].worker.surfaceId == workerSurfaceId {
             let id = pairings[index].id
+            if let pause = pairings[index].pause {
+                result.outcomes[id] = .paused(pause)
+                continue
+            }
             let known = [
                 pairings[index].inFlight?.version,
                 pairings[index].pending?.version,
@@ -289,7 +330,7 @@ struct AgentReviewEngine: Equatable {
                 currentVersion: pairing.latestVersion
             ))
         }
-        if pairing.inFlight == nil, let next = pairing.pending {
+        if pairing.pause == nil, pairing.inFlight == nil, let next = pairing.pending {
             pairing.pending = nil
             pairing.inFlight = next
             pairing.roundsUsed += 1

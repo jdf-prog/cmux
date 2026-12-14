@@ -14,6 +14,24 @@ struct AgentReviewEndpoint: Codable, Equatable, Sendable {
     var title: String
     /// Working directory of the session at pairing time.
     var directory: String?
+    /// The agent's own conversation id when the endpoint was last confirmed.
+    /// Compared to tell whether the surface still runs the conversation that
+    /// was paired. Never an address and never proof of permission.
+    var sessionId: String?
+}
+
+/// Why a pairing stopped sending until a person confirms its sessions.
+struct AgentReviewPause: Codable, Equatable, Sendable {
+    enum Kind: String, Codable, Sendable {
+        /// The surface now runs a different agent or a different conversation.
+        case changed
+        /// Nothing shows which conversation the surface runs, as after a restart.
+        case unverified
+    }
+
+    var kind: Kind
+    /// Title of the endpoint that could not be confirmed; display only.
+    var title: String
 }
 
 /// One version a worker asked to have reviewed.
@@ -59,6 +77,8 @@ struct AgentReviewPairing: Codable, Equatable, Identifiable, Sendable {
     /// Feedback messages already handled, so a replayed event does nothing.
     var handledFeedbackIds: [String] = []
     var lastFailure: String?
+    /// Set while the pairing sends nothing. Cleared only by a person rebinding it.
+    var pause: AgentReviewPause?
 
     var shortId: String { String(id.prefix(8)).lowercased() }
 }

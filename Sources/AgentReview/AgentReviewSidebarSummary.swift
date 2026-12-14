@@ -39,6 +39,7 @@ struct AgentReviewSidebarSummary: Equatable, Sendable {
 
     private static func workerLine(_ pairing: AgentReviewPairing) -> (rank: Int, text: String, icon: String) {
         let reviewer = pairing.reviewer.title
+        if pairing.pause != nil { return pausedLine(with: reviewer) }
         if let failure = pairing.lastFailure, pairing.inFlight == nil {
             return (0, String.localizedStringWithFormat(
                 String(localized: "agentReview.sidebar.failed", defaultValue: "Review request failed: %@"), failure
@@ -78,8 +79,17 @@ struct AgentReviewSidebarSummary: Equatable, Sendable {
         ), "person.2")
     }
 
+    /// Shown on both rows: either side may be the one a person has to look at.
+    private static func pausedLine(with other: String) -> (rank: Int, text: String, icon: String) {
+        (0, String.localizedStringWithFormat(
+            String(localized: "agentReview.sidebar.paused", defaultValue: "Review with %@ paused: confirm sessions"),
+            other
+        ), "pause.circle")
+    }
+
     private static func reviewerLine(_ pairing: AgentReviewPairing) -> (rank: Int, text: String, icon: String) {
         let worker = pairing.worker.title
+        if pairing.pause != nil { return pausedLine(with: worker) }
         if let inFlight = pairing.inFlight {
             return (3, String.localizedStringWithFormat(
                 String(localized: "agentReview.sidebar.reviewing", defaultValue: "Asked to review #%1$@ of %2$@"),

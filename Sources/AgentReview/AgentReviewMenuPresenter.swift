@@ -125,6 +125,48 @@ struct AgentReviewMenuPresenter {
         return scope.untrackedLeftOut > 0 && checkbox.state == .on
     }
 
+    /// A person vouches that both surfaces run the sessions that should be
+    /// paired. Sends nothing: the worker asks for a review again when it wants one.
+    func rebind(_ pairing: AgentReviewPairing) {
+        guard let pause = pairing.pause else { return }
+        let why: String
+        switch pause.kind {
+        case .changed:
+            why = String.localizedStringWithFormat(
+                String(
+                    localized: "agentReview.rebind.changed",
+                    defaultValue: "\u{201C}%@\u{201D} now runs a different agent conversation than the one that was paired."
+                ),
+                pause.title
+            )
+        case .unverified:
+            why = String.localizedStringWithFormat(
+                String(
+                    localized: "agentReview.rebind.unverified",
+                    defaultValue: "cmux cannot tell whether \u{201C}%@\u{201D} still runs the conversation that was paired, for example after a restart."
+                ),
+                pause.title
+            )
+        }
+        let consequence = String.localizedStringWithFormat(
+            String(
+                localized: "agentReview.rebind.message",
+                defaultValue: "Resuming pairs \u{201C}%1$@\u{201D} and \u{201C}%2$@\u{201D} as they are now. Nothing is sent until the worker asks for a review again."
+            ),
+            pairing.worker.title, pairing.reviewer.title
+        )
+        guard confirm(
+            title: String(localized: "agentReview.rebind.title", defaultValue: "Resume this review pairing?"),
+            message: why + "\n\n" + consequence,
+            confirm: String(localized: "agentReview.rebind.confirm", defaultValue: "Resume Pairing")
+        ) else { return }
+        do {
+            try coordinator.rebind(pairingID: pairing.id)
+        } catch {
+            show(error)
+        }
+    }
+
     private func pair(reviewer: AgentReviewSession, worker: AgentReviewSession, allowCrossProject: Bool) {
         let coordinator = coordinator
         Task { @MainActor in
