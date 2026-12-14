@@ -3,13 +3,11 @@
 #
 # usage: run.sh <openrouter-model-id> <prompt> [extra claude arguments...]
 #
-# The key comes from OPENROUTER_API_KEY, or else from the OpenRouter provider
-# saved in CC Switch. It is placed only in the child's environment and is never
-# printed. CC Switch's active provider is not changed, so the calling session
-# keeps its own model and account.
+# The key comes from OPENROUTER_API_KEY only. It is placed in the child's
+# environment and is never printed. This script does not read CC Switch or any
+# other app's saved credentials, and does not change CC Switch's active
+# provider, so the calling session keeps its own model and account.
 #
-#   CMUX_SUBAGENT_PROVIDER  name of the CC Switch provider to use (default: the
-#                           first Claude provider whose base URL is OpenRouter)
 #   CMUX_SUBAGENT_HERE=1    run in the current directory instead of an empty one
 set -euo pipefail
 
@@ -19,33 +17,7 @@ shift 2
 
 KEY="${OPENROUTER_API_KEY:-}"
 if [ -z "$KEY" ]; then
-  KEY="$(CMUX_SUBAGENT_PROVIDER="${CMUX_SUBAGENT_PROVIDER:-}" python3 - <<'PY'
-import json, os, sqlite3
-path = os.path.expanduser("~/.cc-switch/cc-switch.db")
-wanted = os.environ.get("CMUX_SUBAGENT_PROVIDER", "")
-try:
-    db = sqlite3.connect("file:" + path + "?mode=ro", uri=True)
-    rows = db.execute(
-        "select name, settings_config from providers where app_type='claude'"
-    ).fetchall()
-except sqlite3.Error:
-    rows = []
-for name, config in rows:
-    try:
-        env = json.loads(config).get("env", {})
-    except (TypeError, ValueError):
-        continue
-    if wanted and name != wanted:
-        continue
-    if not wanted and "openrouter.ai" not in env.get("ANTHROPIC_BASE_URL", ""):
-        continue
-    print(env.get("ANTHROPIC_AUTH_TOKEN", ""))
-    break
-PY
-)"
-fi
-if [ -z "$KEY" ]; then
-  echo "no OpenRouter key: set OPENROUTER_API_KEY, or add an OpenRouter provider for Claude in CC Switch" >&2
+  echo "no OpenRouter key: export OPENROUTER_API_KEY in the shell that starts the subagent" >&2
   exit 2
 fi
 

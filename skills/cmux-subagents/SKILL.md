@@ -1,6 +1,6 @@
 ---
 name: cmux-subagents
-description: Hand bounded, mechanical work to a cheap or free model instead of spending the main agent's quota. Covers which work to delegate, finding the cheapest tool-capable models in the live OpenRouter catalog, and running one with the key saved in CC Switch as a visible cmux session nested under the caller in the sidebar, which reports back by agent message. Use when the user asks to save credits or cost, to use a cheaper model or a subagent, or when a task is mostly polling, reading logs, checking numbers or reformatting output.
+description: Hand bounded, mechanical work to a cheap or free model instead of spending the main agent's quota. Covers which work to delegate, finding the cheapest tool-capable models in the live OpenRouter catalog, and running one with your own OpenRouter key as a visible cmux session nested under the caller in the sidebar, which reports back by agent message. Use when the user asks to save credits or cost, to use a cheaper model or a subagent, or when a task is mostly polling, reading logs, checking numbers or reformatting output.
 ---
 
 # Cheap subagents
@@ -42,15 +42,15 @@ The list is sorted by price, not by ability. To choose within it:
 
 ## Where the key comes from
 
-`scripts/run.sh` uses `OPENROUTER_API_KEY` when it is set. Otherwise it reads the
-OpenRouter provider saved in [CC Switch](https://github.com/farion1231/cc-switch)
-(`~/.cc-switch/cc-switch.db`, opened read-only). To use a specific saved provider,
-set `CMUX_SUBAGENT_PROVIDER` to its name.
+`scripts/run.sh` takes the key from `OPENROUTER_API_KEY` and from nowhere else.
+Export it in the shell profile, because a visible subagent starts in a new login
+shell that does not inherit the caller's environment. The script does not read
+[CC Switch](https://github.com/farion1231/cc-switch) or any other app's saved
+credentials.
 
-- The key is placed only in the child process's environment. Never print it, write it to a file or pass it on a command line.
 - Do not switch CC Switch's active provider to reach a cheap model. That moves the user's main session to it as well.
-- A saved provider's default model can be expensive, so always name the model.
-- With no key from either source, say so and ask the user to add an OpenRouter provider in CC Switch. Do not look for keys elsewhere.
+- Always name the model. A provider default can be an expensive one.
+- With no key set, say so and ask the user to export `OPENROUTER_API_KEY`. Do not look for keys elsewhere.
 
 ## Run a subagent the user can see
 
