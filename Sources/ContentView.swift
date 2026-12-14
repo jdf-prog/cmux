@@ -12043,9 +12043,12 @@ struct VerticalTabsSidebar: View, Equatable {
             visibleWorkspaceRowIds: visibleWorkspaceRowIds
         )
         let _ = SidebarProfilingSignposts.end(signpost)
-        ZStack(alignment: .bottomLeading) {
+        VStack(alignment: .leading, spacing: 0) {
             if CmuxExtensionSidebarSelection.resolvesToDefaultSidebar(effectiveProviderId: effectiveExtensionSidebarProviderId) {
                 workspaceScrollArea(renderContext: renderContext)
+                if isPresented {
+                    PersonalSessionBar(tabManager: tabManager)
+                }
             } else {
                 extensionSidebarScrollArea(renderContext: renderContext)
             }
@@ -16507,7 +16510,7 @@ struct TabItemView: View, Equatable {
         let conversationMessageSubtitle = !settings.hidesAllDetails && settings.iMessageModeEnabled
             ? workspaceSnapshot.latestConversationMessage?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             : nil
-        let effectiveSubtitle = latestNotificationSubtitle ?? conversationMessageSubtitle
+        let effectiveSubtitle = workspaceSnapshot.sessionSubtitle(notification: latestNotificationSubtitle, conversation: conversationMessageSubtitle)
         let subtitleLineLimit = latestNotificationSubtitle == nil ? 2 : settings.notificationMessageLineLimit
         // Bound notification payloads before shaping so pathological text stays cheap in lazy, Equatable rows.
         // Compact status rows are one line; the notification leads the glyph's tooltip instead.
@@ -16644,6 +16647,11 @@ struct TabItemView: View, Equatable {
                     .alignmentGuide(.sidebarTitleFirstLineCenter) { _ in titleFirstLineCenter }
                     .layoutPriority(1)
                 } else {
+                    if let asset = workspaceSnapshot.agentLogoAssetName {
+                        PersonalSessionIcon(asset: asset)
+                            .frame(width: scaledFontSize(15), height: scaledFontSize(15))
+                            .alignmentGuide(.sidebarTitleFirstLineCenter) { $0.height / 2 }
+                    }
                     Text(displayedTitle)
                         .font(magnifiedFont(scaledFontSize(12.5), weight: titleFontWeight))
                         .foregroundColor(activePrimaryTextColor)

@@ -75,7 +75,7 @@ final class PersonalAgentFormPresenter: NSObject {
                 localized: "personalAgent.form.error.model",
                 defaultValue: "The model name may contain only letters, digits and . _ - : / [ ]."
             )
-        case .unknownHarness, .emptyWorkingDirectory, .unsupportedPermissionMode, .unsupportedEffort:
+        case .invalidProfile, .unknownHarness, .emptyWorkingDirectory, .unsupportedPermissionMode, .unsupportedEffort:
             return String(
                 localized: "personalAgent.form.error.generic",
                 defaultValue: "These options are not supported by the selected agent."
@@ -106,6 +106,8 @@ struct PersonalAgentForm: View {
         return nil
     }()
 
+    private let catalog = PersonalAgentModels.load()
+    @State private var customTools: Set<String> = []
     @State private var selected = 0
     @State private var drafts: [String: PersonalAgentLaunchRequest] = [:]
     private var agent: PersonalAgentHarness { harnesses[selected] }
@@ -122,6 +124,9 @@ struct PersonalAgentForm: View {
     }
 
     private var validation: String? {
+        if customTools.contains(agent.id), draft.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return String(localized: "personalAgent.form.enterModel", defaultValue: "Enter a model ID")
+        }
         do {
             _ = try PersonalAgentLaunchCommandBuilder().launch(for: draft)
             return nil
@@ -130,10 +135,6 @@ struct PersonalAgentForm: View {
         } catch {
             return error.localizedDescription
         }
-    }
-
-    private var toolDefault: String {
-        String(localized: "personalAgent.form.default", defaultValue: "Tool default")
     }
 
     var body: some View {
@@ -176,7 +177,7 @@ struct PersonalAgentForm: View {
             }
             Divider()
             HStack {
-                Text(verbatim: agent.executableName)
+                Text(verbatim: [agent.executableName, draft.model].filter { !$0.isEmpty }.joined(separator: "  ·  ")).lineLimit(1).truncationMode(.middle)
                     .font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
                 Spacer()
                 Button(String(localized: "personalAgent.form.cancel", defaultValue: "Cancel")) {
@@ -188,7 +189,7 @@ struct PersonalAgentForm: View {
             }.controlSize(.large)
         }
         .padding(24)
-        .frame(width: 496)
+        .frame(width: 528)
         .background(Color(nsColor: .windowBackgroundColor))
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -226,24 +227,85 @@ struct PersonalAgentForm: View {
     private func menu(_ title: String, _ values: [String], _ key: WritableKeyPath<PersonalAgentLaunchRequest, String>) -> some View {
         field(title) {
             Picker(title, selection: binding(key)) {
-                Text(toolDefault).tag("")
+                Text(followCLI).tag("")
                 ForEach(values, id: \.self) { Text(verbatim: $0).tag($0) }
             }.labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
+    private var modelChoices: [PersonalAgentModels.Choice] { catalog.choices(for: agent) }
+
+    private var efforts: [String] {
+        if let choice = modelChoices.first(where: { $0.id == draft.model }) {
+            return choice.efforts
+        }
+        return agent.id == "codex" ? ["low", "medium", "high", "xhigh"] : agent.effortLevels
+    }
+
+    private var followCLI: String {
+        String(localized: "personalAgent.form.followCLI", defaultValue: "Use CLI settings")
+    }
+
+    private func chooseModel(_ id: String) {
+        let tool = agent.id
+        if id == "$custom" { customTools.insert(tool) } else { customTools.remove(tool) }
+        binding(\.model).wrappedValue = id == "$custom" ? "" : id
+        binding(\.effort).wrappedValue = ""
+    }
+
+    private var modelField: some View {
+        let title = String(localized: "personalAgent.form.model", defaultValue: "Model")
+        let custom = customTools.contains(agent.id)
+        return field(title) {
+            Picker(title, selection: Binding(
+                get: { custom ? "$custom" : draft.model },
+                set: { chooseModel($0) }
+            )) {
+                Text(followCLI).tag("")
+                if !modelChoices.isEmpty {
+                    Divider()
+                    ForEach(modelChoices, id: \.id) { item in
+                        Text(verbatim: item.id).tag(item.id)
+                    }
+                }
+                Divider()
+                Text(String(localized: "personalAgent.form.customModel", defaultValue: "Custom model…")).tag("$custom")
+            }.labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     @ViewBuilder private var options: some View {
-        // The workspace title remains useful even if the CLI has no naming flag.
-        HStack(spacing: 14) {
+        HStack(alignment: .top, spacing: 14) {
             field(String(localized: "personalAgent.form.name", defaultValue: "Name")) {
                 TextField(String(localized: "personalAgent.form.name.placeholder", defaultValue: "Optional"), text: binding(\.name))
             }
-            if agent.modelFlag != nil {
-                field(String(localized: "personalAgent.form.model", defaultValue: "Model")) {
-                    TextField(String(localized: "personalAgent.form.model.placeholder", defaultValue: "Tool default"), text: binding(\.model))
-                }
-            }
+            if agent.modelFlag != nil { modelField }
         }.textFieldStyle(.roundedBorder).controlSize(.large)
+        if customTools.contains(agent.id) {
+            TextField(String(localized: "personalAgent.form.enterModel", defaultValue: "Enter a model ID"), text: binding(\.model))
+                .textFieldStyle(.roundedBorder).controlSize(.large)
+                .onChange(of: draft.model) { _, _ in binding(\.effort).wrappedValue = "" }
+        } else if !modelChoices.isEmpty {
+            HStack(spacing: 6) {
+                ForEach(modelChoices.prefix(agent.id == "claude" ? 4 : 3), id: \.id) { item in
+                    Button { chooseModel(item.id) } label: {
+                        HStack(spacing: 5) {
+                            if let asset = agent.iconAssetName, let icon = NSImage(named: asset) {
+                                Image(nsImage: icon).resizable().scaledToFit().frame(width: 13, height: 13)
+                            }
+                            Text(verbatim: item.id).lineLimit(1).truncationMode(.middle)
+                        }
+                        .padding(.horizontal, 10).frame(height: 26)
+                        .background(draft.model == item.id ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.09), in: Capsule())
+                        .contentShape(Capsule())
+                    }.buttonStyle(.plain).help(item.id)
+                    .accessibilityAddTraits(draft.model == item.id ? .isSelected : [])
+                }
+            }.font(.callout)
+        }
+        if agent.id == "codex", !catalog.profiles.isEmpty {
+            menu(String(localized: "personalAgent.form.profile", defaultValue: "Codex profile"), catalog.profiles, \.profile)
+        }
         if let switchApp, agent.id == "claude" || agent.id == "codex" {
             HStack(spacing: 8) {
                 Text(draft.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -270,8 +332,8 @@ struct PersonalAgentForm: View {
                 if agent.permissionFlag != nil {
                     menu(String(localized: "personalAgent.form.permission", defaultValue: "Permissions"), agent.permissionModes, \.permissionMode)
                 }
-                if !agent.effortArguments.isEmpty {
-                    menu(String(localized: "personalAgent.form.effort", defaultValue: "Effort"), agent.effortLevels, \.effort)
+                if !efforts.isEmpty {
+                    menu(String(localized: "personalAgent.form.effort", defaultValue: "Effort"), efforts, \.effort)
                 }
             }.controlSize(.large)
         }
@@ -295,7 +357,7 @@ struct PersonalAgentForm: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.25)))
             }
         } else {
-            Text(toolDefault).foregroundStyle(.secondary)
+            Text(followCLI).foregroundStyle(.secondary)
         }
     }
 }

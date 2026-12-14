@@ -105,6 +105,21 @@ struct SidebarWorkspaceSnapshotBuilder {
         /// True when the workspace carries a `subagent.parent` status entry; the row nests under its parent.
         var isSubagent = false
 
+        /// Brand mark of the agent running in the workspace, when there is one.
+        var agentLogoAssetName: String? = nil
+        var personalAgentDetail: String? = nil
+
+        func sessionSubtitle(notification: String?, conversation: String?) -> String? {
+            guard let detail = personalAgentDetail else { return notification ?? conversation }
+            guard let notification, !notification.isEmpty,
+                  notification != detail else { return detail }
+            // Preserve actionable notifications over generic status text.
+            if notification == "Claude is waiting for your input" || notification == "Codex is waiting for your input" {
+                return detail
+            }
+            return notification + " · " + detail
+        }
+
         /// The title as the row shows it. Renaming and other title affordances keep using `title`.
         var personalRowTitle: String? = nil
 
@@ -131,7 +146,7 @@ struct SidebarWorkspaceSnapshotBuilder {
             )
             let cloudDirectory = cloudWorkspaceLabel == nil ? nil
                 : (compactDirectoryCandidates.first ?? branchDirectoryLines.first?.directory)
-            return [position, remoteWorkspaceBadgeLabel, cloudDirectory].compactMap { $0 }.joined(separator: ", ")
+            return [position, personalAgentDetail, remoteWorkspaceBadgeLabel, cloudDirectory].compactMap { $0 }.joined(separator: ", ")
         }
     }
 }

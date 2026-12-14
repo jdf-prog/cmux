@@ -68,9 +68,19 @@ struct SidebarWorkspaceSnapshotFactory {
         // glyph's tooltip: the branch/directory line and the pull request
         // rows. The visibility itself stays, since it also drives git and PR
         // polling, which the glyph reads.
-        let showsBranchDirectoryRows = detailVisibility.showsBranchDirectory && !settings.compactsAgentStatus
-        let showsPullRequestRows = detailVisibility.showsPullRequests && !settings.compactsAgentStatus
         let orderedPanelIds = workspace.sidebarOrderedPanelIds()
+        let personalAgent = SidebarAgentActivitySummary.personalAgent(
+            panelIDs: orderedPanelIds, states: workspace.agentLifecycleStatesByPanelId
+        )
+        let hint = workspace.personalAgentLaunch.flatMap { launch in
+            orderedPanelIds.contains(launch.panelID) ? launch : nil
+        }
+        let tool = hint.flatMap { PersonalAgentHarness.harness(id: $0.tool) }
+        let agentKey = personalAgent?.key ?? tool?.lifecycleStatusKey
+        let groupedAgent = agentKey != nil && workspace.groupId != nil && !workspace.isRemoteWorkspace
+        let showsBranchDirectoryRows = detailVisibility.showsBranchDirectory && !settings.compactsAgentStatus
+            && !(groupedAgent && orderedPanelIds.count == 1)
+        let showsPullRequestRows = detailVisibility.showsPullRequests && !settings.compactsAgentStatus
         let cloud = CloudWorkspaceSidebarPresentation(
             workspace: workspace,
             orderedPanelIDs: orderedPanelIds,
@@ -160,6 +170,21 @@ struct SidebarWorkspaceSnapshotFactory {
                 orderedPanelIds: orderedPanelIds
             ))
             : nil
+        let usage = agentKey.flatMap { workspace.sidebarMetadata.agentUsageByStatusKey[$0] }
+        let requested = agentKey == tool?.lifecycleStatusKey ? hint?.model : nil
+        let modelName = usage?.modelName ?? requested ?? ""
+        let fallback = personalAgent?.logoAssetName ?? tool?.iconAssetName
+            ?? (workspace.focusedTerminalPanel == nil ? nil : "terminal")
+        let logo = PersonalAgentModels.logo(model: modelName, fallback: fallback)
+        let detail = detailVisibility.showsMetadata && !settings.compactsAgentStatus
+            ? SidebarAgentActivitySummary.detail(agent: personalAgent, model: modelName) : nil
+        // Preserve nontrivial reports, links, usage, and other agents' rows.
+        let rows = statusEntries.rows.filter { entry in
+            guard detail != nil, entry.key == personalAgent?.key, entry.url == nil,
+                  !detailVisibility.showsAgentUsage || usage == nil else { return true }
+            let value = entry.value.lowercased()
+            return value != personalAgent?.word.lowercased() && !["running", "idle", "working"].contains(value)
+        }
         return SidebarWorkspaceSnapshotBuilder.Snapshot(
             presentationKey: presentationKey,
             title: workspace.title,
@@ -188,10 +213,10 @@ struct SidebarWorkspaceSnapshotFactory {
             metadataEntries: detailVisibility.showsMetadata
                 ? (detailVisibility.showsAgentUsage
                     ? SidebarAgentUsageFormatter().decorate(
-                        statusEntries.rows,
+                        rows,
                         usageByStatusKey: workspace.sidebarMetadata.agentUsageByStatusKey
                     )
-                    : statusEntries.rows)
+                    : rows)
                 : [],
             metadataBlocks: detailVisibility.showsMetadata
                 ? workspace.sidebarMetadataBlocksInDisplayOrder()
@@ -221,16 +246,9 @@ struct SidebarWorkspaceSnapshotFactory {
             compactStatusGlyph: compactStatusGlyph,
             hostTitleSuffix: hostTitleSuffix,
             isSubagent: workspace.statusEntries[SidebarSubagentNesting.statusKey] != nil,
-            personalRowTitle: SidebarAgentActivitySummary.personalTitle(
-                workspace.title,
-                id: workspace.id,
-                badge: detailVisibility.showsMetadata && !settings.compactsAgentStatus
-                    ? SidebarAgentActivitySummary.personalBadge(
-                        panelIDs: orderedPanelIds,
-                        states: workspace.agentLifecycleStatesByPanelId
-                    )
-                    : ""
-            )
+            agentLogoAssetName: logo,
+            personalAgentDetail: detail,
+            personalRowTitle: SidebarAgentActivitySummary.personalTitle(workspace.title, id: workspace.id)
         )
     }
 

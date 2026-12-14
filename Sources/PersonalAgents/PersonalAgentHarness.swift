@@ -55,7 +55,7 @@ struct PersonalAgentHarness: Equatable, Identifiable, Sendable {
         // `danger-full-access` is left out for the same reason as above.
         permissionModes: ["read-only", "workspace-write"],
         effortArguments: ["-c", "model_reasoning_effort=%@"],
-        effortLevels: ["low", "medium", "high"],
+        effortLevels: ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"],
         sessionNameFlag: nil,
         acceptsInitialPrompt: true
     )
@@ -100,5 +100,77 @@ struct PersonalAgentHarness: Equatable, Identifiable, Sendable {
             sessionNameFlag: nil,
             acceptsInitialPrompt: false
         )
+    }
+}
+
+/// Choices from the local CLI, not a claim about account entitlements.
+/// Deliberately never read auth.json, settings.json or a provider database.
+struct PersonalAgentModels: Sendable {
+    struct Choice: Equatable, Sendable {
+        let id: String
+        let efforts: [String]
+    }
+
+    private struct Cache: Decodable {
+        struct Model: Decodable {
+            struct Level: Decodable { let effort: String }
+            let slug: String
+            let visibility: String?
+            let supported_reasoning_levels: [Level]?
+        }
+        let models: [Model]
+    }
+
+    let codex: [Choice]
+    let profiles: [String]
+
+    static func load() -> Self {
+        let env = ProcessInfo.processInfo.environment
+        let home = URL(fileURLWithPath: env["CODEX_HOME"] ?? NSHomeDirectory() + "/.codex")
+        let file = home.appendingPathComponent("models_cache.json")
+        let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        let data = info?.isRegularFile == true && (info?.fileSize ?? Int.max) <= 8_388_608
+            ? try? Data(contentsOf: file) : nil
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: home.path)) ?? []
+        return Self(data: data, filenames: names)
+    }
+
+    init(data: Data?, filenames: [String]) {
+        let models = data.flatMap { try? JSONDecoder().decode(Cache.self, from: $0).models } ?? []
+        var seen = Set<String>()
+        codex = models.compactMap { model in
+            guard model.visibility == "list",
+                  PersonalAgentLaunchCommandBuilder().isSafeModelName(model.slug),
+                  seen.insert(model.slug).inserted else { return nil }
+            let levels = model.supported_reasoning_levels?.map(\.effort) ?? []
+            return Choice(id: model.slug, efforts: PersonalAgentHarness.codex.effortLevels.filter(levels.contains))
+        }
+        let suffix = ".config.toml"
+        profiles = filenames.compactMap { file -> String? in
+            guard file.hasSuffix(suffix) else { return nil }
+            let name = String(file.dropLast(suffix.count))
+            return Self.validProfile(name) ? name : nil
+        }.sorted()
+    }
+
+    static func validProfile(_ name: String) -> Bool {
+        name.range(of: #"\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z"#, options: .regularExpression) != nil
+    }
+
+    func choices(for tool: PersonalAgentHarness) -> [Choice] {
+        if tool.id == "codex" { return codex }
+        guard tool.id == "claude" else { return [] }
+        return ["opus", "sonnet", "haiku", "fable"].map {
+            Choice(id: $0, efforts: $0 == "haiku" ? [] : tool.effortLevels)
+        }
+    }
+
+    static func logo(model: String, fallback: String?) -> String? {
+        let id = model.lowercased().split(separator: "/").last.map(String.init) ?? ""
+        if id.hasPrefix("claude-") || ["opus", "sonnet", "haiku", "fable"].contains(id) { return "AgentIcons/Claude" }
+        if id.hasPrefix("gpt-") || id.hasPrefix("codex-") { return "AgentIcons/Codex" }
+        if id.hasPrefix("gemini-") { return "AgentIcons/Gemini" }
+        if id.hasPrefix("grok-") { return "AgentIcons/Grok" }
+        return fallback
     }
 }

@@ -2901,6 +2901,8 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     /// reorder effects for this workspace. Persisted in the session manifest
     /// so an intentional mute survives relaunch.
     @Published var isMuted: Bool = false
+    /// Non-persistent hint until the CLI reports its actual model via hooks.
+    var personalAgentLaunch: (panelID: UUID, tool: String, model: String)?
     /// Identifier of the WorkspaceGroup this workspace belongs to, or nil if ungrouped.
     /// The group entity itself lives in `TabManager.workspaceGroups`.
     @Published var groupId: UUID?

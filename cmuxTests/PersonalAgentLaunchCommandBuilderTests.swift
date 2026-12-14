@@ -88,7 +88,7 @@ import Testing
             ))
         }
         #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.unsupportedEffort) {
-            try builder.launch(for: .init(harnessID: "codex", workingDirectory: "/tmp", effort: "max"))
+            try builder.launch(for: .init(harnessID: "codex", workingDirectory: "/tmp", effort: "unsupported"))
         }
     }
 
@@ -135,5 +135,41 @@ import Testing
         // Configurable harnesses stay listed even when missing, so the form can explain why.
         #expect(locator.offeredHarnesses().map(\.id) == ["claude", "codex", "gemini"])
         #expect(locator.searchDirectories.filter { $0 == "/opt/homebrew/bin" }.count == 1)
+    }
+}
+
+@Suite struct PersonalModelChoiceTests {
+    @Test func localCatalogFiltersUnlistedUnsafeAndDuplicateIDs() {
+        let json = """
+        {"models":[{"slug":"gpt-demo","visibility":"list","supported_reasoning_levels":[{"effort":"xhigh"},{"effort":"weird"}]},
+        {"slug":"gpt-demo","visibility":"list"},{"slug":"internal","visibility":"hide"},
+        {"slug":"--flag","visibility":"list"},{"slug":"test; echo","visibility":"list"}]}
+        """
+        let catalog = PersonalAgentModels(data: Data(json.utf8), filenames: ["work.config.toml", "config.toml", "-bad.config.toml"])
+        #expect(catalog.codex == [.init(id: "gpt-demo", efforts: ["xhigh"])])
+        #expect(catalog.profiles == ["work"])
+        #expect(PersonalAgentModels(data: nil, filenames: []).codex.isEmpty)
+        #expect(catalog.choices(for: .claude).contains { $0.id == "sonnet" })
+        #expect(PersonalAgentModels.logo(model: "vendor/gemini-test", fallback: nil) == "AgentIcons/Gemini")
+    }
+
+    @Test func perSessionOverrideDoesNotChangeDefaults() throws {
+        let builder = PersonalAgentLaunchCommandBuilder(keepsShellAfterExit: false)
+        let base = PersonalAgentLaunchRequest(harnessID: "codex", workingDirectory: "/tmp")
+        var custom = base
+        custom.model = "gpt-demo"
+        custom.profile = "work"
+        custom.effort = "xhigh"
+        let launch = try builder.launch(for: custom)
+        #expect(launch.command == "codex --profile work --model 'gpt-demo' -c model_reasoning_effort=xhigh")
+        #expect(launch.environment.isEmpty)
+        let untouched = try builder.launch(for: base)
+        #expect(untouched.command == "codex")
+        for invalid in ["../other", "-x", "a b", "x;echo"] {
+            custom.profile = invalid
+            #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.invalidProfile) {
+                try builder.launch(for: custom)
+            }
+        }
     }
 }

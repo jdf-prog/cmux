@@ -7,6 +7,7 @@ struct PersonalAgentLaunchRequest: Equatable, Sendable {
     var name: String = ""
     var model: String = ""
     var workingDirectory: String
+    var profile: String = ""
     var permissionMode: String = ""
     var effort: String = ""
     var initialPrompt: String = ""

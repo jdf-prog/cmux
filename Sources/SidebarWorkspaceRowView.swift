@@ -22,7 +22,8 @@ struct SidebarWorkspaceRowView: View {
             )
             .padding(
                 .leading,
-                snapshot.groupId != nil ? SidebarWorkspaceGroupingMetrics.memberIndent : 0
+                (snapshot.groupId != nil ? SidebarWorkspaceGroupingMetrics.memberIndent : 0)
+                    + (snapshot.workspace.isSubagent ? SidebarWorkspaceGroupingMetrics.memberIndent : 0)
             )
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())

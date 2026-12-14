@@ -37,6 +37,7 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
     private let compactStatusGlyphView = SidebarCompactStatusGlyphImageView()
     private let titleView = SidebarRowTextView(lines: 1)
     private let cloudImageView = NSImageView()
+    private let agentLogoView = NSImageView()
     private let trailingBadge = SidebarRowUnreadBadgeView()
     private var trailingSpinner: GPUSpinnerNSView?
     private let closeButton = SidebarHeaderGlyphButton()
@@ -324,7 +325,7 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
         addSubview(railView)
         addSubview(contentContainer)
 
-        for view in [pinImageView, muteImageView, cloudImageView, mediaAudioView, mediaMicView, mediaCameraView] {
+        for view in [pinImageView, muteImageView, cloudImageView, agentLogoView, mediaAudioView, mediaMicView, mediaCameraView] {
             view.imageScaling = .scaleProportionallyDown
             contentContainer.addSubview(view)
         }
@@ -542,6 +543,7 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
         }
 
         // Title line
+        SidebarSubagentNesting.configureLogo(agentLogoView, assetName: snapshot.agentLogoAssetName)
         cloudImageView.configureSidebarWorkspaceAccessory(
             symbol: snapshot.remoteWorkspaceBadgeSymbol, label: model.settings.showsCloudDeviceIcons && !model.settings.hidesAllDetails ? snapshot.remoteWorkspaceBadgeLabel : nil,
             pointSize: model.scaled(10), tint: palette.secondary(0.7), weight: .regular
@@ -678,7 +680,7 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
         // Compact status rows are one line; the notification leads the glyph's tooltip instead.
         let effectiveSubtitle = snapshot.compactStatusGlyph != nil
             ? nil
-            : model.latestNotificationText ?? conversationSubtitle
+            : snapshot.sessionSubtitle(notification: model.latestNotificationText, conversation: conversationSubtitle)
         let subtitleLineLimit = model.latestNotificationText == nil ? 2 : settings.notificationMessageLineLimit
         subtitleView.isHidden = effectiveSubtitle == nil
         if let effectiveSubtitle {
@@ -1332,6 +1334,7 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
         x = cloudImageView.layoutLeadingSidebarWorkspaceAccessory(
             minX: x, centerY: firstLineCenter, side: model.scaled(10) + 4, spacing: titleRowSpacing, apply: apply
         )
+        x = agentLogoView.layoutLeadingSidebarWorkspaceAccessory(minX: x, centerY: firstLineCenter, side: model.scaled(15), spacing: titleRowSpacing, apply: apply)
         // Trailing slot
         let closeHit = max(16, 16 * model.fontScale)
         let closeWidth = max(16, closeHit)

@@ -59,7 +59,7 @@ extension SidebarWorkspaceSnapshotTests {
 extension SidebarWorkspaceSnapshotTests {
     @Test func personalSidebarHighlightsInputBeforeRunningAndIgnoresStalePanes() {
         let first = UUID(), second = UUID()
-        let badge = SidebarAgentActivitySummary.personalBadge(
+        let agent = SidebarAgentActivitySummary.personalAgent(
             panelIDs: [first, second],
             states: [
                 first: ["codex": .running, "claude_code": .idle],
@@ -67,20 +67,33 @@ extension SidebarWorkspaceSnapshotTests {
                 UUID(): ["gemini": .needsInput],
             ]
         )
-        let word = SidebarAgentActivitySummary.stateMark(.needsInput)?.word ?? ""
-        #expect(badge == "🔴 Claude \(word)  +2")
-        let done = SidebarAgentActivitySummary.personalBadge(panelIDs: [first], states: [first: ["codex": .idle]])
-        #expect(done.hasPrefix("✅ Codex "))
-        #expect(SidebarAgentActivitySummary.personalBadge(
+        #expect(agent?.key == "claude_code")
+        #expect(agent?.emoji == "🔴")
+        #expect(agent?.others == 2)
+        #expect(agent?.logoAssetName == "AgentIcons/Claude")
+        let idle = SidebarAgentActivitySummary.personalAgent(panelIDs: [first], states: [first: ["codex": .idle]])
+        #expect(idle?.emoji == "○")
+        #expect(idle?.word == String(localized: "agent.generic.notification.status.idle", defaultValue: "Idle"))
+        #expect(idle?.logoAssetName == "AgentIcons/Codex")
+        // An agent that has not finished a turn still shows its logo, with no state yet.
+        let starting = SidebarAgentActivitySummary.personalAgent(
             panelIDs: [first], states: [first: ["codex": .unknown]]
-        ).isEmpty)
+        )
+        #expect(starting?.key == "codex")
+        #expect(starting?.emoji == "")
+        #expect(SidebarAgentActivitySummary.personalAgent(panelIDs: [], states: [:]) == nil)
     }
 
-    @Test func personalSidebarPreservesTitlesAndDisambiguatesHome() {
+    @Test func personalSidebarKeepsTheSessionNameBeforeTheStateWords() {
         let id = UUID(uuidString: "AB123456-0000-0000-0000-000000000000")!
-        #expect(SidebarAgentActivitySummary.personalTitle("~", id: id, badge: "") == "~ · AB12")
-        #expect(SidebarAgentActivitySummary.personalTitle("build", id: id, badge: "") == "build")
-        #expect(SidebarAgentActivitySummary.personalTitle("build", id: id, badge: "🟢 Codex working") == "🟢 Codex working  ·  build")
-        #expect(SidebarAgentActivitySummary.personalBadge(panelIDs: [], states: [:]).isEmpty)
+        typealias Agent = SidebarAgentActivitySummary.PersonalAgent
+        #expect(SidebarAgentActivitySummary.personalTitle("~", id: id) == "~ · AB12")
+        #expect(SidebarAgentActivitySummary.personalTitle("build", id: id) == "build")
+        let working = Agent(key: "codex", emoji: "🟢", word: "working", others: 0)
+        #expect(SidebarAgentActivitySummary.detail(agent: working, model: "test-model") == "🟢 working · test-model")
+        let several = Agent(key: "codex", emoji: "🔴", word: "needs input", others: 2)
+        #expect(SidebarAgentActivitySummary.detail(agent: several, model: "") == "🔴 needs input +2")
+        let starting = Agent(key: "codex", emoji: "", word: "", others: 0)
+        #expect(SidebarAgentActivitySummary.detail(agent: starting, model: "") == nil)
     }
 }

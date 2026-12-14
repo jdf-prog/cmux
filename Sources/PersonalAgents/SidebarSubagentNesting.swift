@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 
 /// Nests a subagent's row under the session that started it.
 ///
@@ -14,5 +14,15 @@ struct SidebarSubagentNesting {
     static func indent(_ model: SidebarWorkspaceRowModel) -> CGFloat {
         let step = SidebarWorkspaceGroupingMetrics.memberIndent
         return (model.isGrouped ? step : 0) + (model.snapshot.isSubagent ? step : 0)
+    }
+
+    /// Shows the agent's brand mark before the row title, or hides the slot.
+    @MainActor
+    static func configureLogo(_ view: NSImageView, assetName: String?) {
+        let image = assetName.flatMap { name in
+            name == "terminal" ? NSImage(systemSymbolName: name, accessibilityDescription: nil) : NSImage(named: name)
+        }
+        view.image = image
+        view.isHidden = image == nil
     }
 }

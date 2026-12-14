@@ -19,38 +19,52 @@ enum SidebarAgentActivitySummary {
 }
 
 extension SidebarAgentActivitySummary {
-    static func personalTitle(_ title: String, id: UUID, badge: String) -> String {
-        let label = title == "~" ? "~ · \(id.uuidString.prefix(4))" : title
-        return badge.isEmpty ? label : "\(badge)  ·  \(label)"
+    /// The agent a workspace row speaks for: the most urgent one in its panes.
+    struct PersonalAgent: Equatable {
+        /// Lifecycle status key the agent's hooks report under (`claude_code`).
+        let key: String
+        /// Empty while the agent has not finished a turn yet.
+        let emoji: String
+        let word: String
+        /// Other agents in the same workspace.
+        let others: Int
+
+        /// Asset name of the agent's brand mark, drawn before the row title.
+        var logoAssetName: String {
+            PersonalAgentHarness.all.first { $0.lifecycleStatusKey == key }?.iconAssetName
+                ?? "AgentIcons/" + key.prefix(1).uppercased() + key.dropFirst()
+        }
+    }
+
+    static func personalTitle(_ title: String, id: UUID) -> String {
+        title == "~" ? "~ · \(id.uuidString.prefix(4))" : title
+    }
+
+    static func detail(agent: PersonalAgent?, model: String) -> String? {
+        let more = (agent?.others ?? 0) > 0 ? "+\(agent?.others ?? 0)" : ""
+        let state = [agent?.emoji ?? "", agent?.word ?? "", more].filter { !$0.isEmpty }.joined(separator: " ")
+        let text = [state, model].filter { !$0.isEmpty }.joined(separator: " · ")
+        return text.isEmpty ? nil : text
     }
 
     /// Only use lifecycle hooks from panes still present in the layout.
     /// A request for input takes precedence over background activity.
-    static func personalBadge(
+    static func personalAgent(
         panelIDs: [UUID],
         states: [UUID: [String: AgentHibernationLifecycleState]]
-    ) -> String {
-        guard !states.isEmpty else { return "" }
-        var rows: [(priority: Int, label: String)] = []
+    ) -> PersonalAgent? {
+        guard !states.isEmpty else { return nil }
+        var rows: [(priority: Int, key: String, emoji: String, word: String)] = []
         for panel in panelIDs {
             guard let agents = states[panel] else { continue }
             for (key, state) in agents where AgentHibernationLifecycleStatusKeys.isAllowed(key) {
-                let name: String
-                switch key {
-                case "claude_code": name = "Claude"
-                case "opencode": name = "OpenCode"
-                case "copilot": name = "Copilot"
-                default: name = key.capitalized
-                }
-                guard let mark = stateMark(state) else { continue }
-                rows.append((mark.priority, "\(mark.emoji) \(name) \(mark.word)"))
+                let mark = stateMark(state)
+                rows.append((mark?.priority ?? 4, key, mark?.emoji ?? "", mark?.word ?? ""))
             }
         }
-        rows.sort { ($0.priority, $0.label) < ($1.priority, $1.label) }
-        // The most urgent session is spelled out; the rest are counted, so a
-        // narrow sidebar still shows the workspace title.
-        guard let first = rows.first else { return "" }
-        return rows.count > 1 ? first.label + "  +\(rows.count - 1)" : first.label
+        rows.sort { ($0.priority, $0.key) < ($1.priority, $1.key) }
+        guard let first = rows.first else { return nil }
+        return PersonalAgent(key: first.key, emoji: first.emoji, word: first.word, others: rows.count - 1)
     }
 
     /// The emoji and word shown for a lifecycle state, most urgent first.
@@ -66,7 +80,7 @@ extension SidebarAgentActivitySummary {
         case .backgroundWorkPending:
             return (2, "⏳", String(localized: "sidebar.agentState.background", defaultValue: "background task"))
         case .idle:
-            return (3, "✅", String(localized: "sidebar.agentState.done", defaultValue: "done"))
+            return (3, "○", String(localized: "agent.generic.notification.status.idle", defaultValue: "Idle"))
         case .unknown:
             return nil
         }

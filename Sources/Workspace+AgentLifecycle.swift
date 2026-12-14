@@ -526,6 +526,10 @@ extension Workspace {
         let panelIds = panelId.map { [$0] } ?? Array(agentLifecycleStatesByPanelId.keys)
         for panelId in panelIds {
             guard agentLifecycleStatesByPanelId[panelId]?[key] != nil else { continue }
+            if let launch = personalAgentLaunch, launch.panelID == panelId,
+               PersonalAgentHarness.harness(id: launch.tool)?.lifecycleStatusKey == key {
+                personalAgentLaunch = nil
+            }
             agentLifecycleStatesByPanelId[panelId]?.removeValue(forKey: key)
             removePanelStatusEntry(key: key, panelId: panelId)
             if agentLifecycleStatesByPanelId[panelId]?.isEmpty == true {
@@ -547,6 +551,7 @@ extension Workspace {
     }
 
     func clearAgentLifecycleStates(panelId: UUID) {
+        if personalAgentLaunch?.panelID == panelId { personalAgentLaunch = nil }
         guard let removed = agentLifecycleStatesByPanelId.removeValue(forKey: panelId) else { return }
         for key in removed.keys {
             removePanelStatusEntry(key: key, panelId: panelId)

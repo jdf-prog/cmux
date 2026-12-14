@@ -18,6 +18,7 @@ struct PersonalAgentLaunchCommandBuilder {
         case unknownHarness
         case emptyWorkingDirectory
         case invalidModel
+        case invalidProfile
         case unsupportedPermissionMode
         case unsupportedEffort
     }
@@ -39,6 +40,13 @@ struct PersonalAgentLaunchCommandBuilder {
 
         var words = [harness.executableName]
         var environment: [String: String] = [:]
+
+        if !request.profile.isEmpty {
+            guard harness.id == "codex", PersonalAgentModels.validProfile(request.profile) else {
+                throw Failure.invalidProfile
+            }
+            words += ["--profile", request.profile]
+        }
 
         let model = trimmed(request.model)
         if !model.isEmpty, let flag = harness.modelFlag {
