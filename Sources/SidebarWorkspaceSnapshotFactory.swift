@@ -77,9 +77,10 @@ struct SidebarWorkspaceSnapshotFactory {
         }
         let tool = hint.flatMap { PersonalAgentHarness.harness(id: $0.tool) }
         let agentKey = personalAgent?.key ?? tool?.lifecycleStatusKey
-        let groupedAgent = agentKey != nil && workspace.groupId != nil && !workspace.isRemoteWorkspace
+        let groupedSession = workspace.groupId != nil && !workspace.isRemoteWorkspace
+            && (agentKey != nil || workspace.focusedTerminalPanel != nil)
         let showsBranchDirectoryRows = detailVisibility.showsBranchDirectory && !settings.compactsAgentStatus
-            && !(groupedAgent && orderedPanelIds.count == 1)
+            && !(groupedSession && orderedPanelIds.count == 1)
         let showsPullRequestRows = detailVisibility.showsPullRequests && !settings.compactsAgentStatus
         let cloud = CloudWorkspaceSidebarPresentation(
             workspace: workspace,

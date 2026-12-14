@@ -1334,7 +1334,7 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
         x = cloudImageView.layoutLeadingSidebarWorkspaceAccessory(
             minX: x, centerY: firstLineCenter, side: model.scaled(10) + 4, spacing: titleRowSpacing, apply: apply
         )
-        x = agentLogoView.layoutLeadingSidebarWorkspaceAccessory(minX: x, centerY: firstLineCenter, side: model.scaled(15), spacing: titleRowSpacing, apply: apply)
+        x = agentLogoView.layoutLeadingSidebarWorkspaceAccessory(minX: x, centerY: firstLineCenter, side: model.scaled(18), spacing: titleRowSpacing, apply: apply)
         // Trailing slot
         let closeHit = max(16, 16 * model.fontScale)
         let closeWidth = max(16, closeHit)

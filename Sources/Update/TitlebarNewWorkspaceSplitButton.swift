@@ -14,7 +14,7 @@ enum TitlebarNewWorkspaceSplitButtonMetrics {
     static func totalWidth(config: TitlebarControlsStyleConfig) -> CGFloat { primaryWidth(config: config) + dropdownWidth(config: config) }
 }
 
-/// The titlebar "+" control: a primary segment that creates a workspace and a
+/// The titlebar "+" control: a primary segment that offers session choices and a
 /// caret segment that opens the New Workspace menu (the same menu right-click
 /// shows on either segment).
 struct TitlebarNewWorkspaceSplitButton: View {
@@ -45,7 +45,13 @@ struct TitlebarNewWorkspaceSplitButton: View {
     /// Makes each segment's full frame interactive, including transparent label space.
     var body: some View {
         HStack(spacing: 0) {
-            Button(action: onNewTab) {
+            Button(action: {
+                guard let menuAnchorView,
+                      AppDelegate.shared?.showNewWorkspaceContextMenu(anchorView: menuAnchorView) == true else {
+                    onNewTab()
+                    return
+                }
+            }) {
                 ZStack {
                     Rectangle()
                         .fill(Color.clear)

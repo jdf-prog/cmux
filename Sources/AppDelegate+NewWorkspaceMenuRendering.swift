@@ -77,6 +77,7 @@ extension AppDelegate {
             renderedSectionCount += 1
         }
 
+        addRenderedSection(PersonalProjectMenu.creationItems(manager: context.tabManager))
         for section in model.sections {
             switch section {
             case .create(let rows):

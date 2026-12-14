@@ -8,7 +8,10 @@ final class PersonalAgentFormPresenter: NSObject {
     private let harnesses: [PersonalAgentHarness]
     private let directory: String
 
-    init(harnesses: [PersonalAgentHarness], directory: String) {
+    private let destinations: [PersonalAgentDestination]
+
+    init(harnesses: [PersonalAgentHarness], directory: String, destinations: [PersonalAgentDestination] = []) {
+        self.destinations = destinations
         self.harnesses = harnesses
         self.directory = directory
     }
@@ -35,7 +38,7 @@ final class PersonalAgentFormPresenter: NSObject {
         panel.title = String(localized: "personalAgent.form.title", defaultValue: "New Agent")
         panel.isReleasedWhenClosed = false
         var result: PersonalAgentLaunchRequest?
-        let form = PersonalAgentForm(harnesses: harnesses, directory: directory) { request in
+        let form = PersonalAgentForm(harnesses: harnesses, directory: directory, destinations: destinations) { request in
             result = request
             if let parent = panel.sheetParent {
                 parent.endSheet(panel)
@@ -90,6 +93,12 @@ final class PersonalAgentFormPresenter: NSObject {
 struct PersonalAgentForm: View {
     let harnesses: [PersonalAgentHarness]
     let directory: String
+    let destinations: [PersonalAgentDestination]
+    @State private var destinationIndex = 0
+    private var destination: PersonalAgentDestination? {
+        destinations.indices.contains(destinationIndex) ? destinations[destinationIndex] : nil
+    }
+    private var path: String { destination?.directory ?? directory }
     let finish: (PersonalAgentLaunchRequest?) -> Void
 
     // Resolve the UI only. Never inspect another app's database or login files.
@@ -112,7 +121,10 @@ struct PersonalAgentForm: View {
     @State private var drafts: [String: PersonalAgentLaunchRequest] = [:]
     private var agent: PersonalAgentHarness { harnesses[selected] }
     private var draft: PersonalAgentLaunchRequest {
-        drafts[agent.id] ?? PersonalAgentLaunchRequest(harnessID: agent.id, workingDirectory: directory)
+        var request = drafts[agent.id] ?? PersonalAgentLaunchRequest(harnessID: agent.id, workingDirectory: path)
+        request.destination = destination
+        request.workingDirectory = path
+        return request
     }
 
     private func binding(_ key: WritableKeyPath<PersonalAgentLaunchRequest, String>) -> Binding<String> {
@@ -142,12 +154,19 @@ struct PersonalAgentForm: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(String(localized: "personalAgent.form.title", defaultValue: "New Agent"))
                     .font(.title2.weight(.semibold))
+                if !destinations.isEmpty {
+                    Picker(String(localized: "shortcutDiscovery.section.workspace", defaultValue: "Workspace"), selection: $destinationIndex) {
+                        ForEach(destinations.indices, id: \.self) { index in
+                            Text(verbatim: destinations[index].name).tag(index)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).controlSize(.large)
+                }
                 Label {
-                    Text(verbatim: (directory as NSString).abbreviatingWithTildeInPath)
+                    Text(verbatim: (path as NSString).abbreviatingWithTildeInPath)
                         .lineLimit(1).truncationMode(.middle)
                 } icon: { Image(systemName: "folder") }
                 .foregroundStyle(.secondary)
-                .help(directory)
+                .help(path)
             }
             HStack(spacing: 8) {
                 ForEach(harnesses.indices.prefix(2), id: \.self) { index in

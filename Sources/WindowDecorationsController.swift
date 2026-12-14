@@ -351,13 +351,7 @@ final class WindowDecorationsController {
                     to: locationInWindow
                 ) ?? anchorView
                 appDelegate.toggleNotificationsPopover(animated: true, anchorView: resolvedAnchorView)
-            case .newTab:
-                _ = appDelegate.performNewWorkspaceAction(
-                    tabManager: context.tabManager,
-                    debugSource: "titlebar.minimalSidebarControl",
-                    localOnly: true
-                )
-            case .newWorkspaceMenu:
+            case .newTab, .newWorkspaceMenu:
                 if let anchorView {
                     _ = appDelegate.showNewWorkspaceContextMenu(
                         anchorView: anchorView,

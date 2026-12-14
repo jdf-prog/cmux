@@ -1630,9 +1630,7 @@ struct HiddenTitlebarSidebarControlsView: View {
                     onToggleSidebar()
                 case .showNotifications:
                     onToggleNotifications(anchorView)
-                case .newTab:
-                    onNewTab()
-                case .newWorkspaceMenu:
+                case .newTab, .newWorkspaceMenu:
                     _ = AppDelegate.shared?.showNewWorkspaceContextMenu(
                         anchorView: anchorView,
                         debugSource: "titlebar.minimalSidebar.newWorkspaceMenu"

@@ -81,7 +81,10 @@ final class SidebarGroupHeaderTableCellView: NSTableCellView {
         addSubview(unreadBadgeView)
         addSubview(statusGlyphView)
 
-        plusButton.onClick = { [weak self] in self?.actions?.onTapPlus() }
+        plusButton.onClick = { [weak self] in
+            guard let self, let model = self.model else { return }
+            PersonalProjectMenu.showChoices(groupId: model.groupId, anchorWorkspaceId: model.anchorWorkspaceId)
+        }
         plusButton.menuProvider = { [weak self] in self?.makePlusMenu() }
         plusButton.concealImmediately()
         addSubview(plusButton)
@@ -302,7 +305,7 @@ final class SidebarGroupHeaderTableCellView: NSTableCellView {
 
     private func updatePlusVisibility() {
         let showsHint = model?.shortcutHintText != nil
-        plusButton.setRevealed(isPointerHovering && !contextMenuVisible && !showsHint)
+        plusButton.setRevealed(!showsHint)
     }
 
     /// Authoritative hover enforcement: the controller sweeps visible cells

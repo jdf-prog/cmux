@@ -4,19 +4,55 @@ import SwiftUI
 /// Menu entries for projects and their sessions.
 @MainActor
 struct PersonalProjectMenu {
-    /// Items for a group header's "+" menu: a terminal or an agent in that group.
-    static func sessionItems(groupId: UUID, anchorWorkspaceId: UUID) -> [NSMenuItem] {
-        [
-            SidebarRowMenuActionItem(
-                title: String(localized: "personalProject.menu.newTerminal", defaultValue: "New Terminal")
-            ) {
-                PersonalProjectActions.current(owningWorkspace: anchorWorkspaceId)?
-                    .newTerminal(inGroup: groupId)
+    private static func item(_ title: String, _ icon: String, action: @escaping () -> Void) -> NSMenuItem {
+        let item = SidebarRowMenuActionItem(title: title, run: action)
+        item.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
+        return item
+    }
+
+    static func creationItems(manager: TabManager) -> [NSMenuItem] {
+        let groupID = manager.selectedWorkspace?.groupId
+        let tools = sessionItems(manager: manager, groupId: groupID)
+        return tools + [
+            .separator(),
+            item(String(localized: "personalProject.menu.fromFolder", defaultValue: "New Project from Folder…"), "folder.badge.plus") {
+                openFolderProject()
             },
-            SidebarRowMenuActionItem(
-                title: String(localized: "personalProject.menu.newAgent", defaultValue: "New Agent…")
-            ) {
-                startAgent(groupId: groupId, anchorWorkspaceId: anchorWorkspaceId)
+            item(String(localized: "personalProject.menu.noFolder", defaultValue: "New Project without Folder"), "folder") {
+                _ = PersonalProjectActions(tabManager: manager).openNoFolderProject()
+            },
+        ]
+    }
+
+    static func showChoices(groupId: UUID, anchorWorkspaceId: UUID) {
+        guard let actions = PersonalProjectActions.current(owningWorkspace: anchorWorkspaceId) else { return }
+        if actions.tabManager.isChiefHomeGroup(groupId) {
+            ChiefHomeNavigation.newConversation(in: actions.tabManager)
+            return
+        }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        sessionItems(manager: actions.tabManager, groupId: groupId).forEach(menu.addItem)
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    static func sessionItems(groupId: UUID, anchorWorkspaceId: UUID) -> [NSMenuItem] {
+        guard let manager = PersonalProjectActions.current(owningWorkspace: anchorWorkspaceId)?.tabManager else { return [] }
+        return sessionItems(manager: manager, groupId: groupId)
+    }
+
+    private static func sessionItems(manager: TabManager, groupId: UUID?) -> [NSMenuItem] {
+        let actions = PersonalProjectActions(tabManager: manager)
+        return [
+            item(String(localized: "personalProject.menu.newAgent", defaultValue: "New Agent…"), "sparkles") {
+                startAgent(actions: actions, groupId: groupId)
+            },
+            item(String(localized: "personalProject.menu.newTerminal", defaultValue: "New Terminal"), "terminal") {
+                if let groupId {
+                    _ = actions.newTerminal(inGroup: groupId)
+                } else {
+                    _ = manager.addWorkspaceIfActive()
+                }
             },
         ]
     }
@@ -40,14 +76,48 @@ struct PersonalProjectMenu {
             )
             return
         }
-        let path = target?.currentDirectory ?? ""
+        let manager = actions.tabManager
+        var choices: [PersonalAgentDestination] = []
+        if groupId == nil {
+            let path = selection?.currentDirectory ?? ""
+            choices.append(.init(
+                name: selection?.title ?? String(localized: "workspace.displayName.fallback", defaultValue: "Workspace"),
+                directory: path.isEmpty ? NSHomeDirectory() : path, target: .ungrouped
+            ))
+        }
+        for group in manager.workspaceGroups {
+            guard let anchor = manager.workspaceGroupAnchor(for: group.id),
+                  !manager.isChiefHomeGroup(group.id), !anchor.isRemoteWorkspace,
+                  !anchor.isRemoteTmuxMirror, !anchor.isManagedCloudVMWorkspace else { continue }
+            let choice = PersonalAgentDestination(
+                name: group.name, directory: actions.directory(ofGroup: group.id), target: .group(group.id)
+            )
+            if group.id == groupId { choices.insert(choice, at: 0) } else { choices.append(choice) }
+        }
+        if !manager.workspaceGroups.contains(where: { $0.externalID == PersonalProjectActions.noFolderExternalID }) {
+            choices.append(.init(name: String(localized: "personalProject.noFolder.name", defaultValue: "No Folder"),
+                                 directory: NSHomeDirectory(), target: .noFolder))
+        }
+        guard let first = choices.first else { NSSound.beep(); return }
         let form = PersonalAgentFormPresenter(
             harnesses: PersonalAgentExecutableLocator().offeredHarnesses(),
-            directory: path.isEmpty ? NSHomeDirectory() : path
+            directory: first.directory, destinations: choices
         )
-        guard let request = form.run() else { return }
+        guard let request = form.run(), let destination = request.destination else { return }
+        let selectedGroup: UUID?
+        switch destination.target {
+        case .ungrouped:
+            selectedGroup = nil
+        case .noFolder:
+            guard let id = actions.openNoFolderProject() else { NSSound.beep(); return }
+            selectedGroup = id
+        case .group(let id):
+            guard let anchor = manager.workspaceGroupAnchor(for: id), !anchor.isRemoteWorkspace,
+                  !anchor.isRemoteTmuxMirror, !anchor.isManagedCloudVMWorkspace else { NSSound.beep(); return }
+            selectedGroup = id
+        }
         do {
-            try actions.newAgent(inGroup: groupId, request: request)
+            try actions.newAgent(inGroup: selectedGroup, request: request)
         } catch let failure as PersonalAgentLaunchCommandBuilder.Failure {
             PersonalAgentFormPresenter.showMessage(
                 String(localized: "personalAgent.form.error.title", defaultValue: "Could Not Start the Agent"),
@@ -105,6 +175,7 @@ struct PersonalSessionBar: View {
             } label: {
                 ViewThatFits(in: .horizontal) {
                     Label(agent, systemImage: "sparkles").fixedSize()
+                    Text(agent).fixedSize()
                     Image(systemName: "sparkles").accessibilityLabel(agent)
                 }.frame(maxWidth: .infinity)
             }.buttonStyle(.borderedProminent).help(agent)
@@ -132,7 +203,7 @@ struct PersonalSessionBar: View {
             .menuIndicator(.hidden).fixedSize()
             .accessibilityLabel(String(localized: "personalProject.openPanel.title", defaultValue: "New Project from Folder"))
         }
-        .controlSize(.regular)
+        .controlSize(.small)
         .padding(.horizontal, 10).padding(.vertical, 9)
         .overlay(alignment: .top) { Divider() }
     }

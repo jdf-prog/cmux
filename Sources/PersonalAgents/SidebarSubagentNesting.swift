@@ -20,7 +20,8 @@ struct SidebarSubagentNesting {
     @MainActor
     static func configureLogo(_ view: NSImageView, assetName: String?) {
         let image = assetName.flatMap { name in
-            name == "terminal" ? NSImage(systemSymbolName: name, accessibilityDescription: nil) : NSImage(named: name)
+            name == "terminal" ? NSImage(systemSymbolName: name, accessibilityDescription: nil)
+                : NSImage(named: name) ?? NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)
         }
         view.image = image
         view.isHidden = image == nil

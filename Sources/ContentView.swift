@@ -16649,7 +16649,7 @@ struct TabItemView: View, Equatable {
                 } else {
                     if let asset = workspaceSnapshot.agentLogoAssetName {
                         PersonalSessionIcon(asset: asset)
-                            .frame(width: scaledFontSize(15), height: scaledFontSize(15))
+                            .frame(width: scaledFontSize(18), height: scaledFontSize(18))
                             .alignmentGuide(.sidebarTitleFirstLineCenter) { $0.height / 2 }
                     }
                     Text(displayedTitle)

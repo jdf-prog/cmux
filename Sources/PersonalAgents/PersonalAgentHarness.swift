@@ -167,10 +167,11 @@ struct PersonalAgentModels: Sendable {
 
     static func logo(model: String, fallback: String?) -> String? {
         let id = model.lowercased().split(separator: "/").last.map(String.init) ?? ""
-        if id.hasPrefix("claude-") || ["opus", "sonnet", "haiku", "fable"].contains(id) { return "AgentIcons/Claude" }
-        if id.hasPrefix("gpt-") || id.hasPrefix("codex-") { return "AgentIcons/Codex" }
-        if id.hasPrefix("gemini-") { return "AgentIcons/Gemini" }
-        if id.hasPrefix("grok-") { return "AgentIcons/Grok" }
+        if id.hasPrefix("claude") || ["opus", "sonnet", "haiku", "fable"].contains(where: { id.hasPrefix($0) }) { return "AgentIcons/Claude" }
+        if id.hasPrefix("gpt") || id.hasPrefix("codex") { return "AgentIcons/Codex" }
+        if id.hasPrefix("gemini") { return "AgentIcons/Gemini" }
+        if id.hasPrefix("grok") { return "AgentIcons/Grok" }
+        if id.hasPrefix("kimi") { return "AgentIcons/Kimi" }
         return fallback
     }
 }

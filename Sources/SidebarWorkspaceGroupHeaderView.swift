@@ -232,8 +232,10 @@ struct SidebarWorkspaceGroupHeaderView: View, Equatable {
                 defaultValue: "Focus the group's anchor workspace"
             )))
 
-            let plusVisible = isPointerHovering && !contextMenuVisible && !showsShortcutHint
-            Button(action: actions.onTapPlus) {
+            let plusVisible = !showsShortcutHint
+            Button(action: {
+                PersonalProjectMenu.showChoices(groupId: groupId, anchorWorkspaceId: anchorWorkspaceId)
+            }) {
                 CmuxSystemSymbolImage(
                     systemName: "plus",
                     pointSize: metrics.plusFontSize,
