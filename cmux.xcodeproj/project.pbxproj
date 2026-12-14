@@ -651,6 +651,8 @@
 		852600010000000000000002 /* CanvasPaneContentMountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 852600010000000000000001 /* CanvasPaneContentMountTests.swift */; };
 		BAD88532DB0CD00A2244E1E4 /* CanvasSettingsFileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD478E70D2FE6862FA56B57E /* CanvasSettingsFileTests.swift */; };
 		C4A570030000000000000001 /* CanvasShortcutContextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A570030000000000000002 /* CanvasShortcutContextTests.swift */; };
+		5B400F0EF97D2562748DAB81 /* CCSwitchAgentMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5205B730FD56D500A3E17BAB /* CCSwitchAgentMetadata.swift */; };
+		A88BF951FE9DD98E9FF51D74 /* CCSwitchAgentMetadataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D7A7EEBFC9047CD7ACE5535 /* CCSwitchAgentMetadataTests.swift */; };
 		081696D3A66545C50AD0598E /* ChecklistInputField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E3E449BD36EA0670CC7D75C /* ChecklistInputField.swift */; };
 		D78129DCAE6C4D919AE20FF9 /* ChecklistPopoverPointerTracking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9890AFCF5E5F4F3DA9F00CCC /* ChecklistPopoverPointerTracking.swift */; };
 		ED226C59A21547BB962DB2A5 /* ChecklistSummaryPopoverModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 319C469164C74F2F8E41D2C3 /* ChecklistSummaryPopoverModifier.swift */; };
@@ -5557,6 +5559,8 @@
 		852600010000000000000001 /* CanvasPaneContentMountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasPaneContentMountTests.swift; sourceTree = "<group>"; };
 		DD478E70D2FE6862FA56B57E /* CanvasSettingsFileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CanvasSettingsFileTests.swift"; sourceTree = "<group>"; };
 		C4A570030000000000000002 /* CanvasShortcutContextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasShortcutContextTests.swift; sourceTree = "<group>"; };
+		5205B730FD56D500A3E17BAB /* CCSwitchAgentMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalAgents/CCSwitchAgentMetadata.swift; sourceTree = "<group>"; };
+		5D7A7EEBFC9047CD7ACE5535 /* CCSwitchAgentMetadataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CCSwitchAgentMetadataTests.swift"; sourceTree = "<group>"; };
 		3E3E449BD36EA0670CC7D75C /* ChecklistInputField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChecklistInputField.swift; sourceTree = "<group>"; };
 		9890AFCF5E5F4F3DA9F00CCC /* ChecklistPopoverPointerTracking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChecklistPopoverPointerTracking.swift"; sourceTree = "<group>"; };
 		319C469164C74F2F8E41D2C3 /* ChecklistSummaryPopoverModifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChecklistSummaryPopoverModifier.swift"; sourceTree = "<group>"; };
@@ -12783,6 +12787,7 @@
 				D31A52F27E9978833E586A1D /* PersonalProjectMenu.swift */,
 				4F0890CFB2CCAC77446E6E49 /* SidebarSubagentNesting.swift */,
 				0F6FCFB1F4CB44A9FB8D1141 /* AgentReviewSidebarSummary.swift */,
+				5205B730FD56D500A3E17BAB /* CCSwitchAgentMetadata.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -14446,6 +14451,7 @@
 				ECAB7ED2B0BB3735FB0999AC /* AgentReviewCoordinatorTests.swift */,
 				DF8EDA440EB4A631408D7525 /* AgentReviewEngineTests.swift */,
 				CCB5617231458588BD7129F3 /* AgentReviewSidebarSummaryTests.swift */,
+				5D7A7EEBFC9047CD7ACE5535 /* CCSwitchAgentMetadataTests.swift */,
 			);
 			path = cmuxTests;
 			sourceTree = "<group>";
@@ -15718,6 +15724,7 @@
 				CA52E0030000000000000000 /* CanvasInlineBrowserHostingEnvironment.swift in Sources */,
 				CA52B0060000000000000000 /* CanvasLayoutSettings.swift in Sources */,
 				CA52B0070000000000000000 /* CanvasPaneContent.swift in Sources */,
+				5B400F0EF97D2562748DAB81 /* CCSwitchAgentMetadata.swift in Sources */,
 				081696D3A66545C50AD0598E /* ChecklistInputField.swift in Sources */,
 				D78129DCAE6C4D919AE20FF9 /* ChecklistPopoverPointerTracking.swift in Sources */,
 				ED226C59A21547BB962DB2A5 /* ChecklistSummaryPopoverModifier.swift in Sources */,
@@ -18678,6 +18685,7 @@
 				852600010000000000000002 /* CanvasPaneContentMountTests.swift in Sources */,
 				BAD88532DB0CD00A2244E1E4 /* CanvasSettingsFileTests.swift in Sources */,
 				C4A570030000000000000001 /* CanvasShortcutContextTests.swift in Sources */,
+				A88BF951FE9DD98E9FF51D74 /* CCSwitchAgentMetadataTests.swift in Sources */,
 				D6A4A997D5FFA4275447E76B /* ChiefControlRequestTests.swift in Sources */,
 				E0C2D88C793FF69C01AFE7AD /* ChiefDisabledHomeTests.swift in Sources */,
 				F3CF0E3AB3D16A241EF1C013 /* ChiefHomeNavigationFocusTests.swift in Sources */,

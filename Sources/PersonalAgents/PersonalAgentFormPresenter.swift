@@ -120,6 +120,24 @@ struct PersonalAgentForm: View {
         return nil
     }()
 
+    // Only the read-only file CC Switch writes when the user turns that on.
+    private let switchMetadata = CCSwitchAgentMetadata.load()
+
+    /// What a session started with the CLI's own configuration will use, as
+    /// CC Switch reports it. That selection is global, and the text says so.
+    private var cliConfigurationText: String {
+        if let current = switchMetadata.tools[agent.id]?.summary, !current.isEmpty {
+            return String(
+                format: String(
+                    localized: "personalAgent.form.cliConfig.switch",
+                    defaultValue: "Uses the current CLI configuration: %@. CC Switch sets it for every session."
+                ),
+                current
+            )
+        }
+        return String(localized: "personalAgent.form.cliConfig", defaultValue: "Uses the current CLI configuration")
+    }
+
     private let catalog = PersonalAgentModels.load()
     @State private var customTools: Set<String> = []
     @State private var selected = 0
@@ -333,7 +351,7 @@ struct PersonalAgentForm: View {
         if let switchApp, agent.id == "claude" || agent.id == "codex" {
             HStack(spacing: 8) {
                 Text(draft.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    ? String(localized: "personalAgent.form.cliConfig", defaultValue: "Uses the current CLI configuration")
+                    ? cliConfigurationText
                     : String(localized: "personalAgent.form.modelOverride", defaultValue: "Model override for this session"))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

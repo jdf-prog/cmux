@@ -682545,6 +682545,29 @@
           }
         }
       }
+    },
+    "personalAgent.form.cliConfig.switch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses the current CLI configuration: %@. CC Switch sets it for every session."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の CLI 設定を使用: %@。CC Switch がすべてのセッションに適用します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用当前 CLI 配置：%@。该配置由 CC Switch 统一设置，对所有会话生效。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
