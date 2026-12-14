@@ -42,17 +42,33 @@ extension SidebarAgentActivitySummary {
                 case "copilot": name = "Copilot"
                 default: name = key.capitalized
                 }
-                switch state {
-                case .needsInput: rows.append((0, "◉ " + name))
-                case .running: rows.append((1, "▶ " + name))
-                case .backgroundWorkPending: rows.append((2, "◷ " + name))
-                case .idle: rows.append((3, "○ " + name))
-                case .unknown: continue
-                }
+                guard let mark = stateMark(state) else { continue }
+                rows.append((mark.priority, "\(mark.emoji) \(name) \(mark.word)"))
             }
         }
         rows.sort { ($0.priority, $0.label) < ($1.priority, $1.label) }
-        let visible = rows.prefix(2).map(\.label).joined(separator: "  ·  ")
-        return rows.count > 2 ? visible + "  +\(rows.count - 2)" : visible
+        // The most urgent session is spelled out; the rest are counted, so a
+        // narrow sidebar still shows the workspace title.
+        guard let first = rows.first else { return "" }
+        return rows.count > 1 ? first.label + "  +\(rows.count - 1)" : first.label
+    }
+
+    /// The emoji and word shown for a lifecycle state, most urgent first.
+    /// `unknown` (an agent that has not finished a turn yet) shows nothing.
+    static func stateMark(
+        _ state: AgentHibernationLifecycleState
+    ) -> (priority: Int, emoji: String, word: String)? {
+        switch state {
+        case .needsInput:
+            return (0, "🔴", String(localized: "sidebar.agentState.needsInput", defaultValue: "needs input"))
+        case .running:
+            return (1, "🟢", String(localized: "sidebar.agentState.working", defaultValue: "working"))
+        case .backgroundWorkPending:
+            return (2, "⏳", String(localized: "sidebar.agentState.background", defaultValue: "background task"))
+        case .idle:
+            return (3, "✅", String(localized: "sidebar.agentState.done", defaultValue: "done"))
+        case .unknown:
+            return nil
+        }
     }
 }

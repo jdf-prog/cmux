@@ -589,6 +589,7 @@ final class SidebarGroupHeaderTableCellView: NSTableCellView {
             String(localized: "workspaceGroup.plus.contextMenu.newWorkspace", defaultValue: "New Workspace in Group"),
             action: actions.onTapPlus
         ))
+        if let model { PersonalProjectMenu.sessionItems(groupId: model.groupId, anchorWorkspaceId: model.anchorWorkspaceId).forEach(menu.addItem) }
         appendResolvedConfigItems(to: menu)
         menu.addItem(.separator())
         appendConfigAndDocsItems(to: menu)

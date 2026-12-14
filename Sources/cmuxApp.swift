@@ -956,6 +956,7 @@ struct cmuxApp: App {
                     )
                 }
 
+                PersonalProjectFileMenuItems()
                 splitCommandButton(title: String(localized: "menu.file.openFolder", defaultValue: "Open Folder…"), shortcut: menuShortcut(for: .openFolder)) {
                     AppDelegate.shared?.showOpenFolderPanel()
                 }

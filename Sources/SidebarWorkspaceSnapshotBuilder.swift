@@ -102,6 +102,9 @@ struct SidebarWorkspaceSnapshotBuilder {
         /// Remote host named after the title when another workspace shares it (beta), else nil.
         var hostTitleSuffix: String? = nil
 
+        /// True when the workspace carries a `subagent.parent` status entry; the row nests under its parent.
+        var isSubagent = false
+
         /// The title as the row shows it. Renaming and other title affordances keep using `title`.
         var personalRowTitle: String? = nil
 

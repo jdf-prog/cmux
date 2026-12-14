@@ -220,6 +220,7 @@ struct SidebarWorkspaceSnapshotFactory {
             deviceWorkspaceLabel: cloud?.deviceLabel,
             compactStatusGlyph: compactStatusGlyph,
             hostTitleSuffix: hostTitleSuffix,
+            isSubagent: workspace.statusEntries[SidebarSubagentNesting.statusKey] != nil,
             personalRowTitle: SidebarAgentActivitySummary.personalTitle(
                 workspace.title,
                 id: workspace.id,

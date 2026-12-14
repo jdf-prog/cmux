@@ -67,14 +67,20 @@ extension SidebarWorkspaceSnapshotTests {
                 UUID(): ["gemini": .needsInput],
             ]
         )
-        #expect(badge == "◉ Claude  ·  ▶ Codex  +1")
+        let word = SidebarAgentActivitySummary.stateMark(.needsInput)?.word ?? ""
+        #expect(badge == "🔴 Claude \(word)  +2")
+        let done = SidebarAgentActivitySummary.personalBadge(panelIDs: [first], states: [first: ["codex": .idle]])
+        #expect(done.hasPrefix("✅ Codex "))
+        #expect(SidebarAgentActivitySummary.personalBadge(
+            panelIDs: [first], states: [first: ["codex": .unknown]]
+        ).isEmpty)
     }
 
     @Test func personalSidebarPreservesTitlesAndDisambiguatesHome() {
         let id = UUID(uuidString: "AB123456-0000-0000-0000-000000000000")!
         #expect(SidebarAgentActivitySummary.personalTitle("~", id: id, badge: "") == "~ · AB12")
         #expect(SidebarAgentActivitySummary.personalTitle("build", id: id, badge: "") == "build")
-        #expect(SidebarAgentActivitySummary.personalTitle("build", id: id, badge: "▶ Codex") == "▶ Codex  ·  build")
+        #expect(SidebarAgentActivitySummary.personalTitle("build", id: id, badge: "🟢 Codex working") == "🟢 Codex working  ·  build")
         #expect(SidebarAgentActivitySummary.personalBadge(panelIDs: [], states: [:]).isEmpty)
     }
 }
