@@ -1,6 +1,6 @@
 ---
 name: cmux-subagents
-description: Hand bounded, mechanical work to a cheap or free model instead of spending the main agent's quota. Covers which work to delegate, finding the cheapest tool-capable models in the live OpenRouter catalog, running one as a headless subagent with the key saved in CC Switch, and running one as a visible cmux session that reports back by agent message. Use when the user asks to save credits or cost, to use a cheaper model or a subagent, or when a task is mostly polling, reading logs, checking numbers or reformatting output.
+description: Hand bounded, mechanical work to a cheap or free model instead of spending the main agent's quota. Covers which work to delegate, finding the cheapest tool-capable models in the live OpenRouter catalog, and running one with the key saved in CC Switch as a visible cmux session nested under the caller in the sidebar, which reports back by agent message. Use when the user asks to save credits or cost, to use a cheaper model or a subagent, or when a task is mostly polling, reading logs, checking numbers or reformatting output.
 ---
 
 # Cheap subagents
@@ -52,35 +52,38 @@ set `CMUX_SUBAGENT_PROVIDER` to its name.
 - A saved provider's default model can be expensive, so always name the model.
 - With no key from either source, say so and ask the user to add an OpenRouter provider in CC Switch. Do not look for keys elsewhere.
 
+## Run a subagent the user can see
+
+Inside cmux, start a subagent as its own session. This is the default, because
+the user can watch it, open it and stop it:
+
+```bash
+scripts/spawn.sh <model-id> "<short title>" "<brief>" --allowedTools "Read" "Bash(tail:*)"
+```
+
+- The session is named `sub: <short title>` and opens directly below the caller, in the caller's group when it has one. It does not take focus.
+- It carries the `subagent.parent` status entry, so the sidebar indents it under the caller and shows whose subagent it is.
+- When the subagent finishes, the script sends its answer to the caller with `cmux agent message`. The answer arrives through the caller's inbox, so the caller keeps working and does not poll.
+- The session stays open after it finishes, so the user can read what it did. Close it once its answer has been used.
+- Arguments after the brief go to `claude` unchanged. Allow only the tools the task needs. Never pass a flag that skips permission prompts.
+- One task per subagent. State the output format in the brief, for example "Answer with three lines: status, count, first error."
+
+To mark a session someone else started as a subagent of another, set the entry
+yourself: `cmux set-status subagent.parent "<parent title>" --workspace <child>`.
+
 ## Run a headless subagent
+
+Outside cmux, or for a step of a few seconds whose answer is needed inline:
 
 ```bash
 scripts/run.sh <model-id> "<brief>" --allowedTools "Read" "Bash(tail:*)"
 ```
 
-This starts `claude -p` on the chosen model and prints its answer. Arguments
-after the brief go to `claude` unchanged.
+This starts `claude -p` on the chosen model and prints its answer. It shows
+nothing in the sidebar.
 
-- Allow only the tools the task needs. Never pass a flag that skips permission prompts.
 - It runs in an empty temporary directory, so the subagent does not pay to read this project's instructions. Give absolute paths in the brief. Set `CMUX_SUBAGENT_HERE=1` only when the task needs the project's own instructions.
 - Claude Code warns that it does not recognize the model and assumes a large context window. That is expected.
-- One task per run. State the output format in the brief, for example "Answer with three lines: status, count, first error."
-
-## Run a visible subagent in cmux
-
-Use a visible session when the user wants to watch or steer the subagent, or
-when the task runs long enough that they may want to stop it:
-
-```bash
-cmux new-workspace --name "sub: check logs" --cwd "$PWD" \
-  --command "/absolute/path/to/scripts/run.sh <model-id> '<brief>'"
-```
-
-The session appears in the sidebar beside the caller. Ask it to send its result
-back with `cmux agent message <caller workspace> "<result>"`, which is delivered
-through the caller's inbox, so the caller does not poll. Close the workspace when
-the result has arrived. Find the installed commands and flags with
-`cmux new-workspace --help` and `cmux agent message --help`.
 
 ## Treat the answer as unverified
 
