@@ -117,7 +117,15 @@ struct SidebarWorkspaceSnapshotBuilder {
             if notification == "Claude is waiting for your input" || notification == "Codex is waiting for your input" {
                 return detail
             }
-            return notification + " · " + detail
+            // Status first: the preview is cut to two lines, the status must survive the cut.
+            return detail + " · " + notification
+        }
+
+        /// An agent session's row stays short so several sessions fit and read apart;
+        /// its full last message is in the session itself.
+        func sessionSubtitleLineLimit(notification: String?, setting: Int) -> Int {
+            guard notification != nil else { return 2 }
+            return personalAgentDetail == nil ? setting : min(setting, 2)
         }
 
         /// The title as the row shows it. Renaming and other title affordances keep using `title`.

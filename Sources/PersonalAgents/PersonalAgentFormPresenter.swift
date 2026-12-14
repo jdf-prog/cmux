@@ -16,8 +16,12 @@ final class PersonalAgentFormPresenter: NSObject {
         self.directory = directory
     }
 
-    /// Shows the form. Returns nil when cancelled.
-    func run() -> PersonalAgentLaunchRequest? {
+    /// Shows the form and returns at once; `completion` gets nil when cancelled.
+    ///
+    /// Never run this as a blocking modal loop. Every entry point is a SwiftUI
+    /// button or a menu item, and a loop nested inside that action keeps SwiftUI
+    /// from delivering the form's own clicks.
+    func present(completion: @escaping @MainActor (PersonalAgentLaunchRequest?) -> Void) {
         guard !harnesses.isEmpty else {
             Self.showMessage(
                 String(localized: "personalAgent.form.noHarness.title", defaultValue: "No Agent CLI Found"),
@@ -26,7 +30,8 @@ final class PersonalAgentFormPresenter: NSObject {
                     defaultValue: "Install Claude Code, Codex or another supported agent CLI, then try again."
                 )
             )
-            return nil
+            completion(nil)
+            return
         }
         let panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: 496, height: 450),
@@ -37,29 +42,29 @@ final class PersonalAgentFormPresenter: NSObject {
         panel.titlebarAppearsTransparent = true
         panel.title = String(localized: "personalAgent.form.title", defaultValue: "New Agent")
         panel.isReleasedWhenClosed = false
-        var result: PersonalAgentLaunchRequest?
+        var finished = false
         let form = PersonalAgentForm(harnesses: harnesses, directory: directory, destinations: destinations) { request in
-            result = request
+            guard !finished else { return }
+            finished = true
             if let parent = panel.sheetParent {
                 parent.endSheet(panel)
-            } else {
-                NSApp.stopModal()
+            }
+            panel.orderOut(nil)
+            // Let the form's own button action unwind before its view goes away.
+            Task { @MainActor in
+                panel.contentView = nil
+                completion(request)
             }
         }
         let host = NSHostingView(rootView: form)
         panel.contentView = host
         panel.setContentSize(host.fittingSize)
-        defer {
-            panel.orderOut(nil)
-            panel.contentView = nil
-        }
         if let window = NSApp.cmuxMainWindowForModalPresentation(), window.attachedSheet == nil {
-            window.beginSheet(panel) { _ in NSApp.stopModal() }
+            window.beginSheet(panel, completionHandler: nil)
         } else {
             panel.center()
+            panel.makeKeyAndOrderFront(nil)
         }
-        NSApp.runModal(for: panel)
-        return result
     }
 
     static func showMessage(_ title: String, detail: String) {

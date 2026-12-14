@@ -16511,7 +16511,7 @@ struct TabItemView: View, Equatable {
             ? workspaceSnapshot.latestConversationMessage?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             : nil
         let effectiveSubtitle = workspaceSnapshot.sessionSubtitle(notification: latestNotificationSubtitle, conversation: conversationMessageSubtitle)
-        let subtitleLineLimit = latestNotificationSubtitle == nil ? 2 : settings.notificationMessageLineLimit
+        let subtitleLineLimit = workspaceSnapshot.sessionSubtitleLineLimit(notification: latestNotificationSubtitle, setting: settings.notificationMessageLineLimit)
         // Bound notification payloads before shaping so pathological text stays cheap in lazy, Equatable rows.
         // Compact status rows are one line; the notification leads the glyph's tooltip instead.
         let displayedSubtitle = workspaceSnapshot.compactStatusGlyph != nil

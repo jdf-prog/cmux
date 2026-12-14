@@ -103,7 +103,15 @@ struct PersonalProjectMenu {
             harnesses: PersonalAgentExecutableLocator().offeredHarnesses(),
             directory: first.directory, destinations: choices
         )
-        guard let request = form.run(), let destination = request.destination else { return }
+        form.present { request in
+            guard let request else { return }
+            launch(request, actions: actions)
+        }
+    }
+
+    private static func launch(_ request: PersonalAgentLaunchRequest, actions: PersonalProjectActions) {
+        let manager = actions.tabManager
+        guard let destination = request.destination else { return }
         let selectedGroup: UUID?
         switch destination.target {
         case .ungrouped:
@@ -137,8 +145,12 @@ struct PersonalProjectMenu {
         panel.canCreateDirectories = true
         panel.title = String(localized: "personalProject.openPanel.title", defaultValue: "New Project from Folder")
         panel.prompt = String(localized: "personalProject.openPanel.prompt", defaultValue: "Choose")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        actions.openProject(folder: url.path)
+        // Not `runModal()`: one entry point is a SwiftUI menu, and a loop nested in
+        // its action keeps SwiftUI from handling anything until the panel closes.
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            actions.openProject(folder: url.path)
+        }
     }
 
     static func openNoFolderProject() {

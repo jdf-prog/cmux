@@ -96,4 +96,16 @@ extension SidebarWorkspaceSnapshotTests {
         let starting = Agent(key: "codex", emoji: "", word: "", others: 0)
         #expect(SidebarAgentActivitySummary.detail(agent: starting, model: "") == nil)
     }
+
+    @Test func agentRowsLeadWithTheStatusAndStayTwoLines() {
+        var row = SidebarWorkspaceSnapshotTests.snapshot()
+        row.personalAgentDetail = "○ Idle"
+        #expect(row.sessionSubtitle(notification: "A long last message", conversation: nil) == "○ Idle · A long last message")
+        #expect(row.sessionSubtitleLineLimit(notification: "A long last message", setting: 12) == 2)
+        #expect(row.sessionSubtitleLineLimit(notification: "A long last message", setting: 1) == 1)
+
+        let plain = SidebarWorkspaceSnapshotTests.snapshot()
+        #expect(plain.sessionSubtitleLineLimit(notification: "Build finished", setting: 12) == 12)
+        #expect(plain.sessionSubtitleLineLimit(notification: nil, setting: 12) == 2)
+    }
 }

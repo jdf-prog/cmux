@@ -681,7 +681,7 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
         let effectiveSubtitle = snapshot.compactStatusGlyph != nil
             ? nil
             : snapshot.sessionSubtitle(notification: model.latestNotificationText, conversation: conversationSubtitle)
-        let subtitleLineLimit = model.latestNotificationText == nil ? 2 : settings.notificationMessageLineLimit
+        let subtitleLineLimit = snapshot.sessionSubtitleLineLimit(notification: model.latestNotificationText, setting: settings.notificationMessageLineLimit)
         subtitleView.isHidden = effectiveSubtitle == nil
         if let effectiveSubtitle {
             subtitleView.maximumNumberOfLines = subtitleLineLimit
