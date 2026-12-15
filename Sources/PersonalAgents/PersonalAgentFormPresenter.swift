@@ -345,10 +345,19 @@ struct PersonalAgentForm: View {
                 }
             }.font(.callout)
         }
-        if agent.id == "codex", !catalog.profiles.isEmpty {
+        if agent.id == "codex" || agent.id == "claude" {
+            menu(String(localized: "personalAgent.form.loginSlot", defaultValue: "Login"), PersonalAgentLaunchRequest.loginSlots, \.loginSlot)
+                .onChange(of: draft.loginSlot) { _, slot in
+                    if !slot.isEmpty { binding(\.profile).wrappedValue = "" }
+                }
+        }
+        if agent.id == "codex", draft.loginSlot.isEmpty, !catalog.profiles.isEmpty {
             menu(String(localized: "personalAgent.form.profile", defaultValue: "Codex profile"), catalog.profiles, \.profile)
         }
-        if let switchApp, agent.id == "claude" || agent.id == "codex" {
+        if !draft.loginSlot.isEmpty {
+            Text(String(localized: "personalAgent.form.loginHelp", defaultValue: "Separate CLI login. Sign in on first use. The same letter reuses this tool’s login and settings."))
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        } else if let switchApp, agent.id == "claude" || agent.id == "codex" {
             HStack(spacing: 8) {
                 Text(draft.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     ? cliConfigurationText

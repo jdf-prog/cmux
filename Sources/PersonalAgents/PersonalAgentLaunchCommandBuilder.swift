@@ -30,6 +30,9 @@ struct PersonalAgentLaunchCommandBuilder {
     /// a failed start stays readable instead of closing the session.
     var keepsShellAfterExit = true
 
+    var loginRoot = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".cmux-agent-logins")
+
     func launch(for request: PersonalAgentLaunchRequest) throws -> Launch {
         guard let harness = PersonalAgentHarness.harness(id: request.harnessID) else {
             throw Failure.unknownHarness
@@ -84,6 +87,32 @@ struct PersonalAgentLaunchCommandBuilder {
         }
 
         var command = words.joined(separator: " ")
+        if !request.loginSlot.isEmpty {
+            guard ["claude", "codex"].contains(harness.id),
+                  PersonalAgentLaunchRequest.loginSlots.contains(request.loginSlot),
+                  request.profile.isEmpty else { throw Failure.invalidProfile }
+            let slot = harness.id + "-" + request.loginSlot
+            // Run after login profiles, in the agent process only. Never let a
+            // failed directory setup start an agent with the default account.
+            let script = """
+            umask 077
+            root=$1
+            [[ "$root" == /* && "$root" != / ]] || exit 1
+            dir=$root/$2
+            shift 2
+            for folder in "$root" "$dir"; do
+                [[ ! -L "$folder" ]] || exit 1
+                [[ -d "$folder" ]] || /bin/mkdir -m 700 "$folder" || [[ -d "$folder" ]] || exit 1
+                [[ -O "$folder" && ! -L "$folder" ]] || exit 1
+            done
+            unset -m "ANTHROPIC_*" "CLAUDE_CODE_USE_*" "CLAUDE_CODE_OAUTH_*" "OPENAI_*" "AZURE_OPENAI_*"
+            unset CLAUDE_CONFIG_DIR CLAUDE_SECURESTORAGE_CONFIG_DIR CLAUDECODE CLAUDE_CODE_ENTRYPOINT CODEX_HOME CODEX_API_KEY CODEX_ACCESS_TOKEN
+            export \(harness.id == "claude" ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME")="$dir"
+            exec "$@"
+            """
+            environment["CMUX_AGENT_LOGIN_ROOT"] = loginRoot.path
+            command = "/bin/zsh -fc '\(script)' cmux \"$CMUX_AGENT_LOGIN_ROOT\" \(slot) " + command
+        }
         if keepsShellAfterExit {
             command += "; exec \"$SHELL\" -l"
         }

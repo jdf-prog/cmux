@@ -7,6 +7,8 @@ struct PersonalAgentLaunchRequest: Equatable, Sendable {
     var name: String = ""
     var model: String = ""
     var workingDirectory: String
+    static let loginSlots = ["A", "B", "C"]
+    var loginSlot: String = ""
     var profile: String = ""
     var destination: PersonalAgentDestination? = nil
     var permissionMode: String = ""

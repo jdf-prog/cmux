@@ -94,7 +94,7 @@ struct PersonalProjectActions {
             workspace.personalAgentLaunch = (panelID, request.harnessID, model)
             // A shell command title can contain the first prompt. Keep the tab
             // tied to the task, with the requested model visible at launch.
-            let label = [title ?? request.harnessID, model].filter { !$0.isEmpty }.joined(separator: " · ")
+            let label = [title ?? request.harnessID, request.loginSlot, model].filter { !$0.isEmpty }.joined(separator: " · ")
             workspace.setPanelCustomTitle(
                 panelId: panelID, title: label, source: .auto,
                 propagateToRemoteTmux: false, propagateToCloud: false

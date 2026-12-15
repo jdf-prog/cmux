@@ -173,3 +173,50 @@ import Testing
         }
     }
 }
+
+extension PersonalAgentLaunchCommandBuilderTests {
+    @Test func separateLoginRejectsInvalidSlotsAndGlobalProfiles() {
+        for (tool, slot, profile) in [("codex", "../A", ""), ("claude", "A;id", ""), ("codex", "B", "work"), ("pi", "A", "")] {
+            #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.invalidProfile) {
+                try builder.launch(for: .init(harnessID: tool, workingDirectory: "/tmp", loginSlot: slot, profile: profile))
+            }
+        }
+    }
+
+    @Test func loginSlotsReachOnlyTheirOwnCLI() throws {
+        let fm = FileManager.default
+        let temp = fm.temporaryDirectory.appendingPathComponent("cmux login " + UUID().uuidString)
+        try fm.createDirectory(at: temp, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: temp) }
+        var isolated = builder
+        isolated.loginRoot = temp.appendingPathComponent("logins")
+        for tool in ["claude", "codex"] {
+            let stub = temp.appendingPathComponent(tool)
+            let script = """
+            #!/bin/sh
+            test -z "$ANTHROPIC_AUTH_TOKEN$OPENAI_API_KEY$CLAUDE_CODE_OAUTH_TOKEN" || exit 2
+            test "$CLAUDE_CONFIG_DIR$CODEX_HOME" = "$EXPECTED" || exit 3
+            test -d "$EXPECTED" || exit 4
+            test "$2" = '$(false)' || exit 5
+            """
+            try script.write(to: stub, atomically: true, encoding: .utf8)
+            try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: stub.path)
+            for slot in ["A", "B", "A"] {
+                let launch = try isolated.launch(for: .init(
+                    harnessID: tool, workingDirectory: temp.path, loginSlot: slot, initialPrompt: "$(false)"
+                ))
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+                process.arguments = ["-fc", launch.command]
+                process.environment = launch.environment.merging([
+                    "PATH": temp.path + ":/bin:/usr/bin", "ANTHROPIC_AUTH_TOKEN": "fake", "OPENAI_API_KEY": "fake",
+                    "CLAUDE_CODE_OAUTH_TOKEN": "fake", "CLAUDE_CONFIG_DIR": "other", "CODEX_HOME": "other",
+                    "EXPECTED": isolated.loginRoot.path + "/" + tool + "-" + slot
+                ]) { _, new in new }
+                try process.run()
+                process.waitUntilExit()
+                #expect(process.terminationStatus == 0)
+            }
+        }
+    }
+}

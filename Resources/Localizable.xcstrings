@@ -681511,6 +681511,52 @@
         }
       }
     },
+    "personalAgent.form.loginHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separate CLI login. Sign in on first use. The same letter reuses this tool’s login and settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "初回は個別にログインしてください。同じ文字を選ぶと、このツールのログインと設定を再利用します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "独立登录，首次使用需登录。选择同一字母会复用该工具的登录和设置。"
+          }
+        }
+      }
+    },
+    "personalAgent.form.loginSlot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Login"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログイン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录账号"
+          }
+        }
+      }
+    },
     "personalAgent.form.model": {
       "extractionState": "manual",
       "localizations": {
