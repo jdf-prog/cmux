@@ -36,6 +36,21 @@ enum PersonalWorkspaceOrganizer {
         }
     }
 
+    static func priorityOrder(_ rows: [Row], excludedGroups: Set<UUID>) -> [Row] {
+        var ordered = rows
+        var seen = Set<UUID>()
+        for row in rows {
+            guard let group = row.group, !excludedGroups.contains(group), seen.insert(group).inserted else { continue }
+            let indices = rows.indices.filter { rows[$0].group == group }
+            guard !indices.contains(where: { rows[$0].protected }) else { continue }
+            // Native groups are contiguous, with the anchor first. Never promote a different anchor.
+            let sortable = indices.dropFirst()
+            let sorted = sortable.map { rows[$0] }.sorted { $0.priority < $1.priority }
+            for (index, member) in zip(sortable, sorted) { ordered[index] = member }
+        }
+        return ordered
+    }
+
     private struct Change {
         weak var owner: TabManager?
         let original: [UUID]
@@ -83,20 +98,31 @@ enum PersonalWorkspaceOrganizer {
         let before = rows(manager)
         let groups = manager.workspaceGroups
         let proposals = plans(before)
+        let ordered = priorityOrder(before, excludedGroups: Set(groups.filter(\.isPinned).map(\.id)))
+        let summaries = groups.compactMap { group -> String? in
+            let members = ordered.filter { $0.group == group.id }
+            guard members != before.filter({ $0.group == group.id }) else { return nil }
+            let names = members.dropFirst().map { row in
+                let mark = ["🔴", "🟢", "⏳", "○", "·"][row.priority]
+                return "    \(mark) " + String((row.custom ?? row.title).prefix(64)).replacingOccurrences(of: "\n", with: " ")
+            }
+            return ([group.name] + names).joined(separator: "\n")
+        }
+        let hasChanges = !proposals.isEmpty || !summaries.isEmpty
         let key = ObjectIdentifier(manager)
         history = history.filter { $0.value.owner != nil }
         let canUndo = history[key]?.owner === manager
-        guard !proposals.isEmpty || canUndo else {
+        guard hasChanges || canUndo else {
             PersonalAgentFormPresenter.showMessage(title, detail:
-                String(localized: "studio.organize.empty", defaultValue: "No ungrouped local workspaces share a project folder in this window. Pinned and remote workspaces are skipped."))
+                String(localized: "studio.organize.empty", defaultValue: "No grouping or sorting needed in this window. Pinned and remote workspaces are skipped."))
             return
         }
         let alert = NSAlert()
         alert.messageText = title
-        alert.informativeText = String(localized: "studio.organize.preview", defaultValue: "Group ungrouped local sessions by folder in this window. The first row becomes the header. Prioritize sessions needing input. No sessions will close.")
+        alert.informativeText = String(localized: "studio.organize.preview", defaultValue: "Group local sessions by folder and sort groups by status. New groups use the first row as the header. No sessions will close.")
         let rename = NSButton(checkboxWithTitle: String(localized: "studio.organize.rename", defaultValue: "Shorten generic terminal names"), target: nil, action: nil)
         var names: [UUID: String] = [:]
-        if !proposals.isEmpty {
+        if hasChanges {
             let lines = proposals.map { plan in
                 let items = plan.members.enumerated().map { index, row -> String in
                     let name = String(row.title.prefix(70)).replacingOccurrences(of: "\n", with: " ")
@@ -114,7 +140,7 @@ enum PersonalWorkspaceOrganizer {
             text.isEditable = false
             text.isVerticallyResizable = true
             text.font = .systemFont(ofSize: 13)
-            text.string = lines.joined(separator: "\n\n")
+            text.string = (lines + summaries).joined(separator: "\n\n")
             text.sizeToFit()
             scroll.documentView = text
             scroll.hasVerticalScroller = true
@@ -123,7 +149,7 @@ enum PersonalWorkspaceOrganizer {
             rename.state = .on
             if !names.isEmpty { box.addSubview(rename) }
             alert.accessoryView = box
-            alert.addButton(withTitle: String(localized: "studio.organize.apply", defaultValue: "Apply groups"))
+            alert.addButton(withTitle: String(localized: "studio.organize.apply", defaultValue: "Apply changes"))
         } else {
             alert.informativeText = String(localized: "studio.organize.nothing", defaultValue: "No new groups to create. You can undo the last organization in this window.")
         }
@@ -134,8 +160,14 @@ enum PersonalWorkspaceOrganizer {
             undo(manager)
             return
         }
-        guard !proposals.isEmpty, result == .alertFirstButtonReturn else { return }
+        guard hasChanges, result == .alertFirstButtonReturn else { return }
         guard rows(manager) == before, groups == manager.workspaceGroups else { changed(); return }
+        if ordered != before {
+            guard case .success = manager.reorderWorkspaces(orderedWorkspaceIds: ordered.map(\.id)) else {
+                changed()
+                return
+            }
+        }
         var created: [UUID] = []
         for plan in proposals {
             if let id = manager.createWorkspaceGroup(name: plan.label, childWorkspaceIds: plan.members.map(\.id),

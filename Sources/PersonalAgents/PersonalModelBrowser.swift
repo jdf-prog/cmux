@@ -30,6 +30,7 @@ struct PersonalModelBrowser: View {
     let presets: [String]
     @Binding var selection: [String]
     @Binding var prices: [String: String]
+    @FocusState private var searching: Bool
     @State private var query = ""
     let router: Bool
     @State private var loading = false
@@ -47,11 +48,12 @@ struct PersonalModelBrowser: View {
 
     private var rows: [String] {
         let recent = UserDefaults.standard.stringArray(forKey: "personal.recent." + tool) ?? []
+        let terms = query.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         var seen = Set<String>()
         let candidates = selection + favorites + recent + presets + (router ? prices.keys.sorted() : [])
         return candidates.filter { id in
             seen.insert(id).inserted && (router == id.hasPrefix("openrouter/")) &&
-                (query.isEmpty || id.localizedCaseInsensitiveContains(query))
+                terms.allSatisfy { id.localizedCaseInsensitiveContains($0) }
         }
     }
 
@@ -59,7 +61,7 @@ struct PersonalModelBrowser: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(String(localized: "studio.models.title", defaultValue: "Select up to four models")).font(.headline)
             TextField(String(localized: "studio.models.search", defaultValue: "Search models or enter an ID"), text: $query)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.roundedBorder).focused($searching)
             if router {
                 HStack {
                     Button(String(localized: "studio.models.load", defaultValue: "Load OpenRouter prices")) {
@@ -76,9 +78,10 @@ struct PersonalModelBrowser: View {
                 LazyVStack(spacing: 4) {
                     let listed = rows
                     let custom = router && !query.hasPrefix("openrouter/") ? "openrouter/" + query : query
-                    if !query.isEmpty && !listed.contains(custom) && PersonalAgentLaunchCommandBuilder().isSafeModelName(custom)
+                    if listed.isEmpty && !query.isEmpty && (!router || custom.split(separator: "/").count >= 3) && PersonalAgentLaunchCommandBuilder().isSafeModelName(custom)
                         && router == custom.hasPrefix("openrouter/")
                         && (tool != "opencode" || query.contains("/")) {
+                        Label(String(localized: "personalAgent.form.customModel", defaultValue: "Custom model…"), systemImage: "plus.circle").foregroundStyle(.secondary)
                         row(custom)
                     }
                     ForEach(listed, id: \.self) { id in row(id) }
@@ -96,7 +99,7 @@ struct PersonalModelBrowser: View {
             }
         }.padding(16).frame(width: 440)
         .task { if router && prices.isEmpty { await load() } }
-        .onAppear { favorites = UserDefaults.standard.stringArray(forKey: "personal.favorites." + tool) ?? [] }
+        .onAppear { searching = true; favorites = UserDefaults.standard.stringArray(forKey: "personal.favorites." + tool) ?? [] }
     }
 
     private func row(_ id: String) -> some View {

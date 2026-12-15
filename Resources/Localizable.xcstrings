@@ -681931,19 +681931,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply groups"
+            "value": "Apply changes"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "应用分组"
+            "value": "应用更改"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "グループを適用"
+            "value": "変更を適用"
           }
         }
       }
@@ -681977,19 +681977,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No ungrouped local workspaces share a project folder in this window. Pinned and remote workspaces are skipped."
+            "value": "No grouping or sorting needed in this window. Pinned and remote workspaces are skipped."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前窗口没有同目录的未分组本地工作区。已跳过置顶和远程工作区。"
+            "value": "当前窗口无需分组或排序，已跳过置顶和远程工作区。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このウィンドウには同じフォルダの未分類のローカルワークスペースがありません。固定とリモートは対象外です。"
+            "value": "このウィンドウには整理の必要がありません。固定とリモートは対象外です。"
           }
         }
       }
@@ -682023,19 +682023,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Group ungrouped local sessions by folder in this window. The first row becomes the header. Prioritize sessions needing input. No sessions will close."
+            "value": "Group local sessions by folder and sort groups by status. New groups use the first row as the header. No sessions will close."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按文件夹整理本窗口未分组的本地会话。每组首行作为组头，优先排列需要输入的会话。不会关闭任何会话。"
+            "value": "按目录分组，组内按状态排序。新分组的首行将作为组头，不会关闭任何会话。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このウィンドウの未分類のローカルセッションをフォルダ別に整理します。各グループの先頭行を見出しにし、入力待ちを優先します。セッションは閉じません。"
+            "value": "フォルダで分類し、グループ内を状態順に並べます。新しいグループの先頭行は見出しになります。セッションは閉じません。"
           }
         }
       }
