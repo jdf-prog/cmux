@@ -30,6 +30,11 @@ struct PersonalAgentLaunchCommandBuilder {
     /// a failed start stays readable instead of closing the session.
     var keepsShellAfterExit = true
 
+    /// Where the CLI is installed, as the form found it. The login shell that
+    /// runs the command does not read `~/.zshrc`, so a CLI that only `.zshrc`
+    /// puts on `PATH` (often `~/.local/bin`) is otherwise not found.
+    var executablePath: (String) -> String? = { _ in nil }
+
     func launch(for request: PersonalAgentLaunchRequest) throws -> Launch {
         guard let harness = PersonalAgentHarness.harness(id: request.harnessID) else {
             throw Failure.unknownHarness
@@ -119,6 +124,15 @@ struct PersonalAgentLaunchCommandBuilder {
             environment[Self.promptVariable] = prompt
             // `--` keeps a prompt that starts with a dash from parsing as a flag.
             words += [openCode ? "--prompt" : "--", "\"$\(Self.promptVariable)\""]
+        }
+
+        if let path = executablePath(harness.executableName), path.hasPrefix("/"), !path.contains("'") {
+            switch harness.id {
+            // cmux's wrapper adds its hooks, then runs the CLI it is given here.
+            case "claude": environment["CMUX_CUSTOM_CLAUDE_PATH"] = path
+            case "codex": environment["CMUX_CUSTOM_CODEX_PATH"] = path
+            default: words[0] = "'\(path)'"
+            }
         }
 
         var command = words.joined(separator: " ")

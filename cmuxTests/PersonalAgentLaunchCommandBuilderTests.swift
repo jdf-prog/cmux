@@ -201,6 +201,23 @@ extension PersonalAgentLaunchCommandBuilderTests {
         #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.invalidProfile) { try builder.launch(for: request) }
     }
 
+    /// New Agent runs a login shell that skips `~/.zshrc`, so the CLI the form
+    /// found must reach the launch: cmux's wrapper for Claude and Codex, the
+    /// command itself for the rest.
+    @Test func theDetectedCLIIsUsedWhenTheLoginShellCannotFindIt() throws {
+        var located = builder
+        located.executablePath = { "/Users/me/.local/bin/" + $0 }
+        let claude = try located.launch(for: .init(harnessID: "claude", workingDirectory: "/tmp"))
+        #expect(claude.command == "claude")
+        #expect(claude.environment["CMUX_CUSTOM_CLAUDE_PATH"] == "/Users/me/.local/bin/claude")
+        let codex = try located.launch(for: .init(harnessID: "codex", workingDirectory: "/tmp"))
+        #expect(codex.environment["CMUX_CUSTOM_CODEX_PATH"] == "/Users/me/.local/bin/codex")
+        let openCode = try located.launch(for: .init(harnessID: "opencode", workingDirectory: "/tmp"))
+        #expect(openCode.command == "'/Users/me/.local/bin/opencode'")
+        located.executablePath = { _ in "/odd'path/x" }
+        #expect(try located.launch(for: .init(harnessID: "opencode", workingDirectory: "/tmp")).command == "opencode")
+    }
+
     @Test func aCardIsRefusedForAnotherTool() {
         for tool in ["codex", "opencode", "gemini"] {
             var request = PersonalAgentLaunchRequest(harnessID: tool, workingDirectory: "/tmp")

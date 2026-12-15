@@ -76,7 +76,10 @@ struct PersonalProjectActions {
     /// rejects; nothing is created in that case.
     @discardableResult
     func newAgent(inGroup groupId: UUID?, request: PersonalAgentLaunchRequest) throws -> Workspace? {
-        let launch = try PersonalAgentLaunchCommandBuilder().launch(for: request)
+        var builder = PersonalAgentLaunchCommandBuilder()
+        let locator = PersonalAgentExecutableLocator()
+        builder.executablePath = { locator.path(forExecutable: $0) }
+        let launch = try builder.launch(for: request)
         let trimmedName = request.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let title = trimmedName.isEmpty
             ? PersonalAgentHarness.harness(id: request.harnessID)?.displayName
