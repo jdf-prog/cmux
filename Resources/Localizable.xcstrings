@@ -680924,52 +680924,6 @@
         }
       }
     },
-    "personalAgent.form.cliDefault": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ default: %2$@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ の既定: %2$@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ 默认：%2$@"
-          }
-        }
-      }
-    },
-    "personalAgent.form.cliDefault.unset": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "not set, the CLI decides"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未設定（CLI が決定）"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未设置，由 CLI 决定"
-          }
-        }
-      }
-    },
     "personalAgent.form.openCodeProviders": {
       "extractionState": "manual",
       "localizations": {

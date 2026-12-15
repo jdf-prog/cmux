@@ -298,9 +298,7 @@ struct PersonalAgentForm: View {
 
     /// A choice left to the CLI, named: "Claude Code default: claude-opus-5-5".
     private func defaultLabel(_ value: PersonalCLIDefaults.Value?) -> String {
-        let format = String(localized: "personalAgent.form.cliDefault", defaultValue: "%1$@ default: %2$@")
-        let unset = String(localized: "personalAgent.form.cliDefault.unset", defaultValue: "not set, the CLI decides")
-        return String(format: format, agent.displayName, value?.text ?? unset)
+        value?.text ?? "default"
     }
 
     /// A card's own model names, without the `openrouter/` the catalog adds.
@@ -506,7 +504,7 @@ struct PersonalAgentForm: View {
                     menu(String(localized: "personalAgent.form.permission", defaultValue: "Permissions"), agent.permissionModes, \.permissionMode, default: cliDefaults.permission)
                 }
                 if !efforts.isEmpty {
-                    menu(String(localized: "personalAgent.form.effort", defaultValue: "Effort"), efforts, \.effort, default: draft.model.isEmpty ? cliDefaults.effort : nil)
+                    menu(String(localized: "personalAgent.form.effort", defaultValue: "Effort"), efforts, \.effort, default: cliDefaults.effort)
                 }
             }.controlSize(.large)
         }
