@@ -191,6 +191,16 @@ extension PersonalAgentLaunchCommandBuilderTests {
         #expect(launch.environment.isEmpty)
     }
 
+    /// Reasoning effort still reaches the CLI when a CC Switch card is chosen.
+    @Test func aCardKeepsTheChosenEffort() throws {
+        var request = PersonalAgentLaunchRequest(harnessID: "claude", workingDirectory: "/tmp")
+        request.ccSwitch = card("claude", .claudeSettings(file: "/s/claude-p1.json", models: ["deepseek/deepseek-v4.1-flash"]), label: "OpenRouter")
+        request.effort = "high"
+        let command = try builder.launch(for: request).command
+        #expect(command.contains("--settings '/s/claude-p1.json'"))
+        #expect(command.contains("high"))
+    }
+
     @Test func aCodexCardIsAProviderWhoseTokenStaysInItsFile() throws {
         var request = PersonalAgentLaunchRequest(harnessID: "codex", workingDirectory: "/tmp")
         request.ccSwitch = card("codex", .codexProvider(

@@ -323,7 +323,12 @@ struct PersonalAgentForm: View {
     }
 
     private var efforts: [String] {
-        if draft.useOpenRouter || draft.ccSwitch?.isAccount == false || !additional.isEmpty { return [] }
+        if draft.useOpenRouter || !additional.isEmpty { return [] }
+        // A CC Switch card's models carry no effort list of their own; the CLI
+        // still passes its effort setting on to the provider.
+        if draft.ccSwitch?.isAccount == false {
+            return agent.id == "codex" ? ["low", "medium", "high", "xhigh"] : agent.effortLevels
+        }
         if let choice = modelChoices.first(where: { $0.id == draft.model }) {
             return choice.efforts
         }
