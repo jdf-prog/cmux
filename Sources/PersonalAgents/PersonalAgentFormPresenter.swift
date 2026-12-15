@@ -21,7 +21,7 @@ final class PersonalAgentFormPresenter: NSObject {
     /// Never run this as a blocking modal loop. Every entry point is a SwiftUI
     /// button or a menu item, and a loop nested inside that action keeps SwiftUI
     /// from delivering the form's own clicks.
-    func present(completion: @escaping @MainActor (PersonalAgentLaunchRequest?) -> Void) {
+    func present(completion: @escaping @MainActor ([PersonalAgentLaunchRequest]?) -> Void) {
         guard !harnesses.isEmpty else {
             Self.showMessage(
                 String(localized: "personalAgent.form.noHarness.title", defaultValue: "No Agent CLI Found"),
@@ -104,7 +104,7 @@ struct PersonalAgentForm: View {
         destinations.indices.contains(destinationIndex) ? destinations[destinationIndex] : nil
     }
     private var path: String { destination?.directory ?? directory }
-    let finish: (PersonalAgentLaunchRequest?) -> Void
+    let finish: ([PersonalAgentLaunchRequest]?) -> Void
 
     // Resolve the UI only. Never inspect another app's database or login files.
     private let switchApp: URL? = {
@@ -139,7 +139,11 @@ struct PersonalAgentForm: View {
     }
 
     private let catalog = PersonalAgentModels.load()
-    @State private var customTools: Set<String> = []
+    @State private var extras: [String: [String]] = [:]
+    @State private var showModels = false
+    @State private var prices: [String: String] = [:]
+    private var additional: [String] { extras[agent.id] ?? [] }
+    private var models: [String] { ([draft.model] + additional).filter { !$0.isEmpty } }
     @State private var selected = 0
     @State private var drafts: [String: PersonalAgentLaunchRequest] = [:]
     private var agent: PersonalAgentHarness { harnesses[selected] }
@@ -159,11 +163,11 @@ struct PersonalAgentForm: View {
     }
 
     private var validation: String? {
-        if customTools.contains(agent.id), draft.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return String(localized: "personalAgent.form.enterModel", defaultValue: "Enter a model ID")
+        if draft.useOpenRouter && models.isEmpty {
+            return String(localized: "studio.models.required", defaultValue: "Select an OpenRouter model.")
         }
         do {
-            _ = try PersonalAgentLaunchCommandBuilder().launch(for: draft)
+            _ = try draft.expanded(with: additional)
             return nil
         } catch let error as PersonalAgentLaunchCommandBuilder.Failure {
             return PersonalAgentFormPresenter.message(for: error)
@@ -173,7 +177,7 @@ struct PersonalAgentForm: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(String(localized: "personalAgent.form.title", defaultValue: "New Agent"))
                     .font(.title2.weight(.semibold))
@@ -192,16 +196,16 @@ struct PersonalAgentForm: View {
                 .help(path)
             }
             HStack(spacing: 8) {
-                ForEach(harnesses.indices.prefix(2), id: \.self) { index in
+                ForEach(harnesses.indices.prefix(3), id: \.self) { index in
                     choice(index)
                 }
-                if harnesses.count > 2 {
+                if harnesses.count > 3 {
                     Menu {
-                        ForEach(2..<harnesses.count, id: \.self) { index in
+                        ForEach(3..<harnesses.count, id: \.self) { index in
                             Button(harnesses[index].displayName) { selected = index }
                         }
                     } label: {
-                        if selected >= 2 {
+                        if selected >= 3 {
                             Text(verbatim: agent.displayName)
                         } else {
                             Image(systemName: "ellipsis")
@@ -225,13 +229,13 @@ struct PersonalAgentForm: View {
                 Button(String(localized: "personalAgent.form.cancel", defaultValue: "Cancel")) {
                     finish(nil)
                 }.keyboardShortcut(.cancelAction)
-                Button(String(localized: "personalAgent.form.start", defaultValue: "Start")) {
-                    if validation == nil { finish(draft) }
+                Button(startTitle) {
+                    if let requests = try? draft.expanded(with: additional), !showModels { finish(requests) }
                 }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(validation != nil)
             }.controlSize(.large)
         }
         .padding(24)
-        .frame(width: 528)
+        .frame(width: 612)
         .background(Color(nsColor: .windowBackgroundColor))
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -275,9 +279,15 @@ struct PersonalAgentForm: View {
         }
     }
 
-    private var modelChoices: [PersonalAgentModels.Choice] { catalog.choices(for: agent) }
+    private var modelChoices: [PersonalAgentModels.Choice] {
+        if draft.useOpenRouter {
+            return catalog.choices(for: .openCode).filter { $0.id.hasPrefix("openrouter/") }
+        }
+        return catalog.choices(for: agent).filter { !$0.id.hasPrefix("openrouter/") }
+    }
 
     private var efforts: [String] {
+        if draft.useOpenRouter || !additional.isEmpty { return [] }
         if let choice = modelChoices.first(where: { $0.id == draft.model }) {
             return choice.efforts
         }
@@ -288,73 +298,104 @@ struct PersonalAgentForm: View {
         String(localized: "personalAgent.form.followCLI", defaultValue: "Use CLI settings")
     }
 
-    private func chooseModel(_ id: String) {
+    private var startTitle: String {
+        if models.count < 2 { return String(localized: "personalAgent.form.start", defaultValue: "Start") }
+        return String(format: String(localized: "studio.models.start", defaultValue: "Start %@ sessions"), String(models.count))
+    }
+
+    private func select(_ ids: [String]) {
         let tool = agent.id
-        if id == "$custom" { customTools.insert(tool) } else { customTools.remove(tool) }
-        binding(\.model).wrappedValue = id == "$custom" ? "" : id
-        binding(\.effort).wrappedValue = ""
+        var request = draft
+        request.model = ids.first ?? ""
+        request.effort = ""
+        drafts[tool] = request
+        extras[tool] = Array(ids.dropFirst())
     }
 
     private var modelField: some View {
-        let title = String(localized: "personalAgent.form.model", defaultValue: "Model")
-        let custom = customTools.contains(agent.id)
-        return field(title) {
-            Picker(title, selection: Binding(
-                get: { custom ? "$custom" : draft.model },
-                set: { chooseModel($0) }
-            )) {
-                Text(followCLI).tag("")
-                if !modelChoices.isEmpty {
-                    Divider()
-                    ForEach(modelChoices, id: \.id) { item in
-                        Text(verbatim: item.id).tag(item.id)
-                    }
+        field(String(localized: "personalAgent.form.model", defaultValue: "Model")) {
+            Button { showModels = true } label: {
+                HStack {
+                    Text(verbatim: models.isEmpty ? (draft.useOpenRouter ? "OpenRouter" : followCLI) : models.joined(separator: " + "))
+                        .lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down")
                 }
-                Divider()
-                Text(String(localized: "personalAgent.form.customModel", defaultValue: "Custom model…")).tag("$custom")
-            }.labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
+            }.popover(isPresented: $showModels) {
+                PersonalModelBrowser(tool: agent.id, presets: modelChoices.map(\.id),
+                    selection: Binding(get: { models }, set: { select($0) }),
+                    prices: $prices, router: draft.useOpenRouter)
+            }
         }
     }
 
+    private var quickModels: some View {
+        HStack(spacing: 6) {
+            ForEach(modelChoices.prefix(agent.id == "claude" ? 4 : 3), id: \.id) { item in
+                let active = models.contains(item.id)
+                Button {
+                    select(active ? models.filter { $0 != item.id } : models + [item.id])
+                } label: {
+                    Text(verbatim: item.id.split(separator: "/").last.map(String.init) ?? item.id)
+                        .lineLimit(1).truncationMode(.middle).padding(.horizontal, 9).frame(height: 26)
+                        .background(active ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.09), in: Capsule())
+                        .contentShape(Capsule())
+                }.buttonStyle(.plain).help(item.id).disabled(!active && models.count >= 4)
+                .accessibilityAddTraits(active ? .isSelected : [])
+            }
+        }.font(.callout)
+    }
+
     @ViewBuilder private var options: some View {
+        if agent.modelFlag != nil {
+            Picker(String(localized: "studio.models.provider", defaultValue: "Provider"), selection: Binding(
+                get: { draft.useOpenRouter },
+                set: { router in
+                    var item = draft
+                    item.useOpenRouter = router
+                    item.model = ""
+                    item.effort = ""
+                    item.profile = ""
+                    item.loginSlot = ""
+                    item.initialPrompt = ""
+                    drafts[agent.id] = item
+                    extras[agent.id] = []
+                }
+            )) {
+                Text(followCLI).tag(false)
+                Text(verbatim: "OpenRouter").tag(true)
+            }.pickerStyle(.segmented)
+        }
         HStack(alignment: .top, spacing: 14) {
             field(String(localized: "personalAgent.form.name", defaultValue: "Name")) {
                 TextField(String(localized: "personalAgent.form.name.placeholder", defaultValue: "Optional"), text: binding(\.name))
             }
             if agent.modelFlag != nil { modelField }
         }.textFieldStyle(.roundedBorder).controlSize(.large)
-        if customTools.contains(agent.id) {
-            TextField(String(localized: "personalAgent.form.enterModel", defaultValue: "Enter a model ID"), text: binding(\.model))
-                .textFieldStyle(.roundedBorder).controlSize(.large)
-                .onChange(of: draft.model) { _, _ in binding(\.effort).wrappedValue = "" }
-        } else if !modelChoices.isEmpty {
-            HStack(spacing: 6) {
-                ForEach(modelChoices.prefix(agent.id == "claude" ? 4 : 3), id: \.id) { item in
-                    Button { chooseModel(item.id) } label: {
-                        HStack(spacing: 5) {
-                            if let asset = agent.iconAssetName, let icon = NSImage(named: asset) {
-                                Image(nsImage: icon).resizable().scaledToFit().frame(width: 13, height: 13)
-                            }
-                            Text(verbatim: item.id).lineLimit(1).truncationMode(.middle)
-                        }
-                        .padding(.horizontal, 10).frame(height: 26)
-                        .background(draft.model == item.id ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.09), in: Capsule())
-                        .contentShape(Capsule())
-                    }.buttonStyle(.plain).help(item.id)
-                    .accessibilityAddTraits(draft.model == item.id ? .isSelected : [])
-                }
-            }.font(.callout)
+        if !modelChoices.isEmpty { quickModels }
+        if agent.id == "opencode" {
+            Text(String(localized: "studio.models.openCode", defaultValue: "Selecting a model opens OpenCode Mini. OpenRouter requires a separate login via opencode auth login openrouter."))
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        if agent.id == "codex" || agent.id == "claude" {
+        if models.count > 1 {
+            Text(String(localized: "studio.models.shared", defaultValue: "Each model receives the same prompt in the same folder. Sessions may edit the same files and incur separate charges."))
+                .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+        }
+        if !draft.useOpenRouter && (agent.id == "codex" || agent.id == "claude") {
             menu(String(localized: "personalAgent.form.loginSlot", defaultValue: "Login"), PersonalAgentLaunchRequest.loginSlots, \.loginSlot)
                 .onChange(of: draft.loginSlot) { _, slot in
                     if !slot.isEmpty { binding(\.profile).wrappedValue = "" }
                 }
         }
-        if agent.id == "codex", draft.loginSlot.isEmpty, !catalog.profiles.isEmpty {
+        if !draft.useOpenRouter, agent.id == "codex", draft.loginSlot.isEmpty, !catalog.profiles.isEmpty {
             menu(String(localized: "personalAgent.form.profile", defaultValue: "Codex profile"), catalog.profiles, \.profile)
         }
-        if !draft.loginSlot.isEmpty {
+        if draft.useOpenRouter {
+            if agent.id != "opencode" {
+                Text(String(localized: "studio.models.key", defaultValue: "Requires OPENROUTER_API_KEY in your login shell. Uses OpenRouter billing for this session."))
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        } else if !draft.loginSlot.isEmpty {
             Text(String(localized: "personalAgent.form.loginHelp", defaultValue: "Separate CLI login. Sign in on first use. The same letter reuses this tool’s login and settings."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else if let switchApp, agent.id == "claude" || agent.id == "codex" {
@@ -401,7 +442,7 @@ struct PersonalAgentForm: View {
                     TextEditor(text: binding(\.initialPrompt))
                         .font(.body)
                         .scrollContentBackground(.hidden)
-                        .frame(height: 76)
+                        .frame(height: 48)
                 }
                 .padding(10)
                 .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))

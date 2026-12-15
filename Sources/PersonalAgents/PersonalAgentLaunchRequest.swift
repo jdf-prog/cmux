@@ -4,6 +4,7 @@ import Foundation
 struct PersonalAgentLaunchRequest: Equatable, Sendable {
     var harnessID: String
     /// Session name shown in the sidebar row.
+    var useOpenRouter = false
     var name: String = ""
     var model: String = ""
     var workingDirectory: String
@@ -27,4 +28,28 @@ struct PersonalAgentDestination: Equatable, Sendable {
     let name: String
     let directory: String
     let target: Target
+}
+
+extension PersonalAgentLaunchRequest {
+    /// Validate the whole selection before creating the first workspace.
+    func expanded(with others: [String]) throws -> [Self] {
+        var seen = Set<String>()
+        let builder = PersonalAgentLaunchCommandBuilder()
+        let ids = ([model] + others).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { seen.insert($0).inserted }
+        guard ids.count <= 4, ids.count == 1 || !ids.contains("") else {
+            throw PersonalAgentLaunchCommandBuilder.Failure.invalidModel
+        }
+        return try ids.map { id in
+            var item = self
+            item.model = id
+            if ids.count > 1 {
+                item.effort = ""
+                let label = id.split(separator: "/").last.map(String.init) ?? id
+                item.name = name.isEmpty ? label : name + " · " + label
+            }
+            _ = try builder.launch(for: item)
+            return item
+        }
+    }
 }

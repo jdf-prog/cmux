@@ -15,6 +15,9 @@ struct PersonalProjectMenu {
         let tools = sessionItems(manager: manager, groupId: groupID)
         return tools + [
             .separator(),
+            item(PersonalWorkspaceOrganizer.title, "wand.and.stars") {
+                PersonalWorkspaceOrganizer.preview(manager)
+            },
             item(String(localized: "personalProject.menu.fromFolder", defaultValue: "New Project from Folder…"), "folder.badge.plus") {
                 openFolderProject()
             },
@@ -103,13 +106,21 @@ struct PersonalProjectMenu {
             harnesses: PersonalAgentExecutableLocator().offeredHarnesses(),
             directory: first.directory, destinations: choices
         )
-        form.present { request in
-            guard let request else { return }
-            launch(request, actions: actions)
+        form.present { requests in
+            guard let requests, let request = requests.first else { return }
+            if requests.count > 1 {
+                let alert = NSAlert()
+                alert.messageText = String(localized: "studio.models.confirm", defaultValue: "Start separate sessions in the same folder?")
+                alert.informativeText = requests.map(\.model).joined(separator: "\n")
+                alert.addButton(withTitle: String(localized: "personalAgent.form.start", defaultValue: "Start"))
+                alert.addButton(withTitle: String(localized: "personalAgent.form.cancel", defaultValue: "Cancel"))
+                guard alert.runCmuxModal() == .alertFirstButtonReturn else { return }
+            }
+            launch(requests, first: request, actions: actions)
         }
     }
 
-    private static func launch(_ request: PersonalAgentLaunchRequest, actions: PersonalProjectActions) {
+    private static func launch(_ requests: [PersonalAgentLaunchRequest], first request: PersonalAgentLaunchRequest, actions: PersonalProjectActions) {
         let manager = actions.tabManager
         guard let destination = request.destination else { return }
         let selectedGroup: UUID?
@@ -125,7 +136,15 @@ struct PersonalProjectMenu {
             selectedGroup = id
         }
         do {
-            try actions.newAgent(inGroup: selectedGroup, request: request)
+            for item in requests {
+                guard try actions.newAgent(inGroup: selectedGroup, request: item) != nil else {
+                    PersonalAgentFormPresenter.showMessage(
+                        String(localized: "personalAgent.form.error.title", defaultValue: "Could Not Start the Agent"),
+                        detail: String(localized: "studio.models.stopped", defaultValue: "Stopped launching sessions. Already opened sessions remain open."))
+                    return
+                }
+            }
+            PersonalModelBrowser.remember(requests)
         } catch let failure as PersonalAgentLaunchCommandBuilder.Failure {
             PersonalAgentFormPresenter.showMessage(
                 String(localized: "personalAgent.form.error.title", defaultValue: "Could Not Start the Agent"),
@@ -207,6 +226,9 @@ struct PersonalSessionBar: View {
             }
             .help(String(localized: "personalAgent.form.review", defaultValue: "Choose a session to review"))
             .accessibilityLabel(String(localized: "personalAgent.form.review", defaultValue: "Choose a session to review"))
+            Button { PersonalWorkspaceOrganizer.preview(tabManager) } label: {
+                Image(systemName: "wand.and.stars")
+            }.help(PersonalWorkspaceOrganizer.title).accessibilityLabel(PersonalWorkspaceOrganizer.title)
             Menu {
                 PersonalProjectFileMenuItems()
             } label: {

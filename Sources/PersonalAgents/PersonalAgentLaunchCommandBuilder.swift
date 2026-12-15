@@ -52,9 +52,29 @@ struct PersonalAgentLaunchCommandBuilder {
         }
 
         let model = trimmed(request.model)
+        let openCode = harness.id == "opencode"
+        if request.useOpenRouter {
+            guard ["opencode", "claude", "codex"].contains(harness.id),
+                  request.profile.isEmpty, request.loginSlot.isEmpty,
+                  model.hasPrefix("openrouter/"), model.split(separator: "/").count >= 3,
+                  !model.contains("//"), !model.hasSuffix("/") else { throw Failure.invalidModel }
+            if harness.id == "codex" {
+                words += ["-c", "model_provider=cmux_router",
+                          "-c", "model_providers.cmux_router.name=OpenRouter",
+                          "-c", "model_providers.cmux_router.base_url=https://openrouter.ai/api/v1",
+                          "-c", "model_providers.cmux_router.env_key=OPENROUTER_API_KEY",
+                          "-c", "model_providers.cmux_router.wire_api=responses"]
+            }
+        }
+        if openCode && !model.isEmpty {
+            guard model.split(separator: "/", omittingEmptySubsequences: false).count >= 2,
+                  !model.hasPrefix("/"), !model.hasSuffix("/"), !model.contains("//") else { throw Failure.invalidModel }
+            words.append("mini")
+        }
         if !model.isEmpty, let flag = harness.modelFlag {
             guard isSafeModelName(model) else { throw Failure.invalidModel }
-            words += [flag, "'\(model)'"]
+            let routed = request.useOpenRouter && !openCode ? String(model.dropFirst("openrouter/".count)) : model
+            words += [flag, "'\(routed)'"]
         }
 
         let permissionMode = trimmed(request.permissionMode)
@@ -83,10 +103,27 @@ struct PersonalAgentLaunchCommandBuilder {
         if !prompt.isEmpty, harness.acceptsInitialPrompt {
             environment[Self.promptVariable] = prompt
             // `--` keeps a prompt that starts with a dash from parsing as a flag.
-            words += ["--", "\"$\(Self.promptVariable)\""]
+            words += [openCode ? "--prompt" : "--", "\"$\(Self.promptVariable)\""]
         }
 
         var command = words.joined(separator: " ")
+        if request.useOpenRouter && !openCode {
+            // Resolve in the child after login. Never put the key in launch metadata or argv.
+            let setup = harness.id == "claude" ? """
+            unset -m "ANTHROPIC_*" "CLAUDE_CODE_USE_*" "CLAUDE_CODE_OAUTH_*"
+            export ANTHROPIC_API_KEY="" ANTHROPIC_AUTH_TOKEN="$OPENROUTER_API_KEY"
+            export ANTHROPIC_BASE_URL=https://openrouter.ai/api
+            export ANTHROPIC_MODEL="$1" ANTHROPIC_DEFAULT_HAIKU_MODEL="$1" ANTHROPIC_DEFAULT_SONNET_MODEL="$1" ANTHROPIC_DEFAULT_OPUS_MODEL="$1"
+            """ : "unset OPENAI_API_KEY OPENAI_BASE_URL CODEX_API_KEY"
+            let script = """
+            [[ -n "$OPENROUTER_API_KEY" ]] || { print -u2 "OPENROUTER_API_KEY ?"; exit 2; }
+            \(setup)
+            shift
+            exec "$@"
+            """
+            let id = model.dropFirst("openrouter/".count)
+            command = "/bin/zsh -fc '\(script)' cmux '\(id)' " + command
+        }
         if !request.loginSlot.isEmpty {
             guard ["claude", "codex"].contains(harness.id),
                   PersonalAgentLaunchRequest.loginSlots.contains(request.loginSlot),

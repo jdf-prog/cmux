@@ -38,6 +38,6 @@ struct PersonalAgentExecutableLocator {
     /// plain-launch ones only when their CLI is installed.
     func offeredHarnesses() -> [PersonalAgentHarness] {
         PersonalAgentHarness.configurable
-            + PersonalAgentHarness.plainLaunch.filter { path(forExecutable: $0.executableName) != nil }
+            + ([PersonalAgentHarness.openCode] + PersonalAgentHarness.plainLaunch).filter { path(forExecutable: $0.executableName) != nil }
     }
 }

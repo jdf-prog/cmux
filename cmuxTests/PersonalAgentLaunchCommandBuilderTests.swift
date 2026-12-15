@@ -220,3 +220,62 @@ extension PersonalAgentLaunchCommandBuilderTests {
         }
     }
 }
+
+@Suite struct PersonalStudioTests {
+    private let builder = PersonalAgentLaunchCommandBuilder(keepsShellAfterExit: false)
+
+    @Test func interactiveOpenCodeKeepsPromptOutOfCommand() throws {
+        var request = PersonalAgentLaunchRequest(harnessID: "opencode", workingDirectory: "/tmp")
+        #expect(try builder.launch(for: request).command == "opencode")
+        request.model = "opencode/deepseek-v4.1-flash-free"
+        request.initialPrompt = "--auto $(echo no)"
+        let launch = try builder.launch(for: request)
+        #expect(launch.command == "opencode mini --model 'opencode/deepseek-v4.1-flash-free' --prompt \"$CMUX_PERSONAL_AGENT_PROMPT\"")
+        #expect(launch.environment[PersonalAgentLaunchCommandBuilder.promptVariable] == request.initialPrompt)
+        request.model = "bad"
+        #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.invalidModel) { try builder.launch(for: request) }
+    }
+
+    @Test func routingIsExplicitPerTool() throws {
+        for tool in ["claude", "codex", "opencode"] {
+            var request = PersonalAgentLaunchRequest(harnessID: tool, useOpenRouter: true,
+                model: "openrouter/meta/muse-ember-1.1:free", workingDirectory: "/tmp")
+            let launch = try builder.launch(for: request)
+            #expect(launch.environment.isEmpty)
+            #expect(launch.command.contains(tool == "opencode" ? "'openrouter/meta/muse-ember-1.1:free'" : "'meta/muse-ember-1.1:free'"))
+            #expect(launch.command.contains("OPENROUTER_API_KEY") == (tool != "opencode"))
+            #expect(launch.command.contains("model_provider=cmux_router") == (tool == "codex"))
+            request.loginSlot = "A"
+            #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.invalidModel) { try builder.launch(for: request) }
+        }
+    }
+
+    @Test func multipleSessionsAreDeduplicatedAndValidatedBeforeLaunch() throws {
+        let request = PersonalAgentLaunchRequest(harnessID: "claude", model: "opus", workingDirectory: "/tmp", effort: "high")
+        let batch = try request.expanded(with: ["sonnet", "opus", " haiku "])
+        #expect(batch.map(\.model) == ["opus", "sonnet", "haiku"])
+        #expect(batch.allSatisfy { $0.effort.isEmpty })
+        #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.invalidModel) { try request.expanded(with: ["a", "b", "c", "d"]) }
+        #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.invalidModel) { try request.expanded(with: ["bad;exit"]) }
+    }
+
+    @Test func catalogsIncludeNewModelsButRejectUnsafeIDs() throws {
+        let json = #"{"catalog":{"surface":"cc","config":{"models":[{"id":"claude-new"},{"id":"claude-new"},{"id":"claude-;bad"}]}}}"#
+        #expect(PersonalAgentModels.claudeModels(Data(json.utf8)) == ["claude-new"])
+        let router = #"{"data":[{"id":"vendor/new","supported_parameters":["tools"],"pricing":{"prompt":"0","completion":"0"}},{"id":"vendor/no-tools","pricing":{"prompt":"0","completion":"0"}}]}"#
+        let list = try JSONDecoder().decode(PersonalRouterCatalog.self, from: Data(router.utf8))
+        #expect(list.prices() == ["openrouter/vendor/new": "FREE"])
+    }
+
+    @MainActor @Test func organizeSkipsProtectedRowsAndKeepsAnExistingAnchor() {
+        typealias Row = PersonalWorkspaceOrganizer.Row
+        func row(_ priority: Int, _ skip: Bool = false, _ group: UUID? = nil) -> Row {
+            Row(id: UUID(), directory: "/tmp/project", group: group, protected: skip, title: "x", custom: nil, priority: priority)
+        }
+        let a = row(4), b = row(2), c = row(0)
+        let plans = PersonalWorkspaceOrganizer.plans([b, row(2, true), a, row(3, false, UUID()), c])
+        #expect(plans.count == 1)
+        #expect(plans.first?.members == [a, c, b])
+        #expect(PersonalWorkspaceOrganizer.plans([a]).isEmpty)
+    }
+}

@@ -63,11 +63,17 @@ struct PersonalAgentHarness: Equatable, Identifiable, Sendable {
     /// Harnesses with verified launch flags, in menu order.
     static let configurable: [PersonalAgentHarness] = [.claude, .codex]
 
+    static let openCode = PersonalAgentHarness(
+        id: "opencode", displayName: "OpenCode", executableName: "opencode",
+        lifecycleStatusKey: "opencode", iconAssetName: "AgentIcons/OpenCode",
+        modelFlag: "--model", permissionFlag: nil, permissionModes: [],
+        effortArguments: [], effortLevels: [], sessionNameFlag: nil, acceptsInitialPrompt: true
+    )
+
     /// Other agent CLIs cmux already recognizes. They start with their own
     /// defaults because their flags have not been verified on this machine.
     static let plainLaunch: [PersonalAgentHarness] = [
         .plain(id: "gemini", displayName: "Gemini CLI", executableName: "gemini", icon: "AgentIcons/Gemini"),
-        .plain(id: "opencode", displayName: "OpenCode", executableName: "opencode", icon: "AgentIcons/OpenCode"),
         .plain(id: "grok", displayName: "Grok", executableName: "grok", icon: "AgentIcons/Grok"),
         .plain(id: "copilot", displayName: "Copilot CLI", executableName: "copilot", icon: "AgentIcons/Copilot"),
         .plain(id: "kimi", displayName: "Kimi Code", executableName: "kimi", icon: "AgentIcons/Kimi"),
@@ -77,7 +83,7 @@ struct PersonalAgentHarness: Equatable, Identifiable, Sendable {
         .plain(id: "antigravity", displayName: "Antigravity", executableName: "agy", icon: "AgentIcons/Antigravity"),
     ]
 
-    static let all: [PersonalAgentHarness] = configurable + plainLaunch
+    static let all: [PersonalAgentHarness] = configurable + [openCode] + plainLaunch
 
     static func harness(id: String) -> PersonalAgentHarness? {
         all.first { $0.id == id }
@@ -123,6 +129,7 @@ struct PersonalAgentModels: Sendable {
 
     let codex: [Choice]
     let profiles: [String]
+    var claudeIDs: [String] = []
 
     static func load() -> Self {
         let env = ProcessInfo.processInfo.environment
@@ -132,7 +139,36 @@ struct PersonalAgentModels: Sendable {
         let data = info?.isRegularFile == true && (info?.fileSize ?? Int.max) <= 8_388_608
             ? try? Data(contentsOf: file) : nil
         let names = (try? FileManager.default.contentsOfDirectory(atPath: home.path)) ?? []
-        return Self(data: data, filenames: names)
+        var result = Self(data: data, filenames: names)
+        let root = URL(fileURLWithPath: env["CLAUDE_CONFIG_DIR"] ?? NSHomeDirectory() + "/.claude")
+        let folder = root.appendingPathComponent("cache/model-catalog")
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder,
+            includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey])) ?? []
+        let candidates = files.compactMap { url -> (URL, Date)? in
+            guard url.pathExtension == "json",
+                  let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]),
+                  info.isRegularFile == true, (info.fileSize ?? Int.max) < 1_048_576 else { return nil }
+            return (url, info.contentModificationDate ?? .distantPast)
+        }.sorted { $0.1 > $1.1 }
+        for (url, _) in candidates.prefix(32) {
+            guard let raw = try? Data(contentsOf: url) else { continue }
+            let ids = claudeModels(raw)
+            if !ids.isEmpty { result.claudeIDs = ids; break }
+        }
+        return result
+    }
+
+    static func claudeModels(_ data: Data) -> [String] {
+        guard let doc = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let catalog = doc["catalog"] as? [String: Any], catalog["surface"] as? String == "cc",
+              let config = catalog["config"] as? [String: Any],
+              let models = config["models"] as? [[String: Any]] else { return [] }
+        var seen = Set<String>()
+        return models.compactMap {
+            guard let id = $0["id"] as? String, id.hasPrefix("claude-"),
+                  PersonalAgentLaunchCommandBuilder().isSafeModelName(id), seen.insert(id).inserted else { return nil }
+            return id
+        }
     }
 
     init(data: Data?, filenames: [String]) {
@@ -158,9 +194,14 @@ struct PersonalAgentModels: Sendable {
     }
 
     func choices(for tool: PersonalAgentHarness) -> [Choice] {
+        if tool.id == "opencode" {
+            return ["opencode/deepseek-v4.1-flash-free", "opencode/muse-ember-1.1-free",
+                    "openrouter/deepseek/deepseek-v4.1-flash-1214", "openrouter/meta/muse-ember-1.1:free",
+                    "openrouter/qwen/qwen4-35b-a3b"].map { Choice(id: $0, efforts: []) }
+        }
         if tool.id == "codex" { return codex }
         guard tool.id == "claude" else { return [] }
-        return ["opus", "sonnet", "haiku", "fable"].map {
+        return (["opus", "sonnet", "haiku", "fable"] + claudeIDs).map {
             Choice(id: $0, efforts: $0 == "haiku" ? [] : tool.effortLevels)
         }
     }

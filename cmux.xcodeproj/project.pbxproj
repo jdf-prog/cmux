@@ -2984,8 +2984,10 @@
 		F9D250D8E713493CB23F39F7 /* PersonalAgentLaunchCommandBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D6D979D2048CBA93C8FF3B7 /* PersonalAgentLaunchCommandBuilder.swift */; };
 		6AC4B9EF30B2C2D1C2CE9EE4 /* PersonalAgentLaunchCommandBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD53A358641BB8FEB3CA6203 /* PersonalAgentLaunchCommandBuilderTests.swift */; };
 		51CEB61362AC4D02FAAE3385 /* PersonalAgentLaunchRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFBB90A27CB3D0A268F2BC74 /* PersonalAgentLaunchRequest.swift */; };
+		74FD6911A0D6CE7AFA819E36 /* PersonalModelBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFDFD517B544F4F387B736A /* PersonalModelBrowser.swift */; };
 		3027F0DBE82E0A3264D7E18C /* PersonalProjectActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3F43526C901A1828F78BA91 /* PersonalProjectActions.swift */; };
 		7407AEF6D355F4A3B210C632 /* PersonalProjectMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = D31A52F27E9978833E586A1D /* PersonalProjectMenu.swift */; };
+		0EAD7545DBA1BE8515EE79B3 /* PersonalWorkspaceOrganizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46E06452E0EE676B459A3101 /* PersonalWorkspaceOrganizer.swift */; };
 		D1F0A00400000000000000D1 /* PhoneForwardingMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F0A00400000000000000D2 /* PhoneForwardingMode.swift */; };
 		D1F0A00100000000000000A1 /* PhonePushClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F0A00100000000000000A2 /* PhonePushClient.swift */; };
 		D1F0A0050000000000000001 /* PhonePushIdentityPrewarm.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F0A0050000000000000002 /* PhonePushIdentityPrewarm.swift */; };
@@ -7713,8 +7715,10 @@
 		6D6D979D2048CBA93C8FF3B7 /* PersonalAgentLaunchCommandBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalAgents/PersonalAgentLaunchCommandBuilder.swift; sourceTree = "<group>"; };
 		BD53A358641BB8FEB3CA6203 /* PersonalAgentLaunchCommandBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalAgentLaunchCommandBuilderTests.swift"; sourceTree = "<group>"; };
 		BFBB90A27CB3D0A268F2BC74 /* PersonalAgentLaunchRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalAgents/PersonalAgentLaunchRequest.swift; sourceTree = "<group>"; };
+		2FFDFD517B544F4F387B736A /* PersonalModelBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalAgents/PersonalModelBrowser.swift; sourceTree = "<group>"; };
 		E3F43526C901A1828F78BA91 /* PersonalProjectActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalAgents/PersonalProjectActions.swift; sourceTree = "<group>"; };
 		D31A52F27E9978833E586A1D /* PersonalProjectMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalAgents/PersonalProjectMenu.swift; sourceTree = "<group>"; };
+		46E06452E0EE676B459A3101 /* PersonalWorkspaceOrganizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalAgents/PersonalWorkspaceOrganizer.swift; sourceTree = "<group>"; };
 		D1F0A00400000000000000D2 /* PhoneForwardingMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneForwardingMode.swift; sourceTree = "<group>"; };
 		D1F0A00100000000000000A2 /* PhonePushClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhonePushClient.swift; sourceTree = "<group>"; };
 		D1F0A0050000000000000002 /* PhonePushIdentityPrewarm.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhonePushIdentityPrewarm.swift; sourceTree = "<group>"; };
@@ -12791,6 +12795,8 @@
 				0F6FCFB1F4CB44A9FB8D1141 /* AgentReviewSidebarSummary.swift */,
 				5205B730FD56D500A3E17BAB /* CCSwitchAgentMetadata.swift */,
 				2544EAE9643F3563DDF572EF /* Workspace+RemoteAgentLastReport.swift */,
+				2FFDFD517B544F4F387B736A /* PersonalModelBrowser.swift */,
+				46E06452E0EE676B459A3101 /* PersonalWorkspaceOrganizer.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -16850,8 +16856,10 @@
 				B78997831958179F0EF7C830 /* PersonalAgentHarness.swift in Sources */,
 				F9D250D8E713493CB23F39F7 /* PersonalAgentLaunchCommandBuilder.swift in Sources */,
 				51CEB61362AC4D02FAAE3385 /* PersonalAgentLaunchRequest.swift in Sources */,
+				74FD6911A0D6CE7AFA819E36 /* PersonalModelBrowser.swift in Sources */,
 				3027F0DBE82E0A3264D7E18C /* PersonalProjectActions.swift in Sources */,
 				7407AEF6D355F4A3B210C632 /* PersonalProjectMenu.swift in Sources */,
+				0EAD7545DBA1BE8515EE79B3 /* PersonalWorkspaceOrganizer.swift in Sources */,
 				D1F0A00400000000000000D1 /* PhoneForwardingMode.swift in Sources */,
 				D1F0A00100000000000000A1 /* PhonePushClient.swift in Sources */,
 				D1F0A0050000000000000001 /* PhonePushIdentityPrewarm.swift in Sources */,
