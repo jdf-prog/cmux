@@ -92,7 +92,8 @@ struct PersonalAgentLaunchCommandBuilder {
         }
         if let provider = openCodeProvider, !model.isEmpty {
             // OpenCode reads its provider from this variable. The token stays in
-            // CC Switch's file: OpenCode substitutes `{file:…}` itself.
+            // CC Switch's file: OpenCode substitutes `{file:…}` itself, in the
+            // raw text before parsing, so slashes must not be escaped.
             let config: [String: Any] = [
                 "model": "ccswitch/" + model,
                 "provider": ["ccswitch": [
@@ -102,7 +103,7 @@ struct PersonalAgentLaunchCommandBuilder {
                     "models": [model: [String: Any]()],
                 ]],
             ]
-            guard let data = try? JSONSerialization.data(withJSONObject: config, options: [.sortedKeys]) else {
+            guard let data = try? JSONSerialization.data(withJSONObject: config, options: [.sortedKeys, .withoutEscapingSlashes]) else {
                 throw Failure.invalidModel
             }
             environment["OPENCODE_CONFIG_CONTENT"] = String(decoding: data, as: UTF8.self)

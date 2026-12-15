@@ -208,6 +208,9 @@ extension PersonalAgentLaunchCommandBuilderTests {
         #expect(options["baseURL"] == "http://127.0.0.1:15731/session/claude/p1/v1")
         #expect(options["apiKey"] == "{file:/h/.cc-switch/agent-session-token}")
         #expect(!config.contains("sk-"))
+        // OpenCode replaces `{file:…}` in the raw text before parsing JSON, so
+        // the path must not be written with escaped slashes.
+        #expect(config.contains("{file:/h/.cc-switch/agent-session-token}"))
     }
 
     /// Reasoning effort still reaches the CLI when a CC Switch card is chosen.
