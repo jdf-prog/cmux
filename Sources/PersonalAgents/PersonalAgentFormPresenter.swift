@@ -227,7 +227,7 @@ struct PersonalAgentForm: View {
             }
             Divider()
             HStack {
-                Text(verbatim: [agent.executableName, draft.model].filter { !$0.isEmpty }.joined(separator: "  ·  ")).lineLimit(1).truncationMode(.middle)
+                Text(verbatim: [agent.executableName, shown(draft.model)].filter { !$0.isEmpty }.joined(separator: "  ·  ")).lineLimit(1).truncationMode(.middle)
                     .font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
                 Spacer()
                 Button(String(localized: "personalAgent.form.cancel", defaultValue: "Cancel")) {
@@ -281,13 +281,31 @@ struct PersonalAgentForm: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func menu(_ title: String, _ values: [String], _ key: WritableKeyPath<PersonalAgentLaunchRequest, String>) -> some View {
+    private func menu(_ title: String, _ values: [String], _ key: WritableKeyPath<PersonalAgentLaunchRequest, String>,
+                      default value: PersonalCLIDefaults.Value? = nil) -> some View {
         field(title) {
             Picker(title, selection: binding(key)) {
-                Text(followCLI).tag("")
+                Text(defaultLabel(value)).tag("")
                 ForEach(values, id: \.self) { Text(verbatim: $0).tag($0) }
             }.labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// Read from the CLI's own settings each time the tool changes.
+    private var cliDefaults: PersonalCLIDefaults {
+        PersonalCLIDefaults.load(tool: agent.id, switchModel: switchMetadata.tools[agent.id]?.modelID)
+    }
+
+    /// A choice left to the CLI, named: "Claude Code default: claude-opus-5-5".
+    private func defaultLabel(_ value: PersonalCLIDefaults.Value?) -> String {
+        let format = String(localized: "personalAgent.form.cliDefault", defaultValue: "%1$@ default: %2$@")
+        let unset = String(localized: "personalAgent.form.cliDefault.unset", defaultValue: "not set, the CLI decides")
+        return String(format: format, agent.displayName, value?.text ?? unset)
+    }
+
+    /// A card's own model names, without the `openrouter/` the catalog adds.
+    private func shown(_ id: String) -> String {
+        draft.ccSwitch?.usesOpenRouterNames == true && id.hasPrefix("openrouter/") ? String(id.dropFirst("openrouter/".count)) : id
     }
 
     private var modelChoices: [PersonalAgentModels.Choice] {
@@ -312,10 +330,6 @@ struct PersonalAgentForm: View {
         return agent.id == "codex" ? ["low", "medium", "high", "xhigh"] : agent.effortLevels
     }
 
-    private var followCLI: String {
-        String(localized: "personalAgent.form.followCLI", defaultValue: "Use CLI settings")
-    }
-
     private var startTitle: String {
         if models.count < 2 { return String(localized: "personalAgent.form.start", defaultValue: "Start") }
         return String(format: String(localized: "studio.models.start", defaultValue: "Start %@ sessions"), String(models.count))
@@ -334,15 +348,17 @@ struct PersonalAgentForm: View {
         field(String(localized: "personalAgent.form.model", defaultValue: "Model")) {
             Button { showModels = true } label: {
                 HStack {
-                    Text(verbatim: models.isEmpty ? (draft.useOpenRouter ? "OpenRouter" : followCLI) : models.joined(separator: " + "))
+                    Text(verbatim: models.isEmpty ? (draft.useOpenRouter ? "OpenRouter" : defaultLabel(cliDefaults.model)) : models.map(shown).joined(separator: " + "))
                         .lineLimit(1).truncationMode(.middle)
+                        .help(models.isEmpty ? cliDefaults.model?.source ?? "" : models.joined(separator: " + "))
                     Spacer()
                     Image(systemName: "chevron.up.chevron.down")
                 }
             }.popover(isPresented: $showModels) {
                 PersonalModelBrowser(tool: agent.id, presets: modelChoices.map(\.id),
                     selection: Binding(get: { models }, set: { select($0) }),
-                    prices: $prices, router: draft.useOpenRouter || draft.ccSwitch?.usesOpenRouterNames == true)
+                    prices: $prices, router: draft.useOpenRouter || draft.ccSwitch?.usesOpenRouterNames == true,
+                    hidesRouterPrefix: draft.ccSwitch?.usesOpenRouterNames == true)
             }
         }
     }
@@ -436,7 +452,7 @@ struct PersonalAgentForm: View {
                     extras[agent.id] = []
                 }
             )) {
-                Text(followCLI).tag(false)
+                Text(String(localized: "personalAgent.form.openCodeProviders", defaultValue: "OpenCode’s own providers")).tag(false)
                 Text(verbatim: "OpenRouter").tag(true)
             }.pickerStyle(.segmented)
         }
@@ -480,10 +496,10 @@ struct PersonalAgentForm: View {
         if agent.permissionFlag != nil || !agent.effortArguments.isEmpty {
             HStack(spacing: 14) {
                 if agent.permissionFlag != nil {
-                    menu(String(localized: "personalAgent.form.permission", defaultValue: "Permissions"), agent.permissionModes, \.permissionMode)
+                    menu(String(localized: "personalAgent.form.permission", defaultValue: "Permissions"), agent.permissionModes, \.permissionMode, default: cliDefaults.permission)
                 }
                 if !efforts.isEmpty {
-                    menu(String(localized: "personalAgent.form.effort", defaultValue: "Effort"), efforts, \.effort)
+                    menu(String(localized: "personalAgent.form.effort", defaultValue: "Effort"), efforts, \.effort, default: draft.model.isEmpty ? cliDefaults.effort : nil)
                 }
             }.controlSize(.large)
         }
@@ -507,7 +523,8 @@ struct PersonalAgentForm: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.25)))
             }
         } else {
-            Text(followCLI).foregroundStyle(.secondary)
+            Text(String(format: String(localized: "personalAgent.form.ownSettings", defaultValue: "Starts with %@’s own settings."), agent.displayName))
+                .foregroundStyle(.secondary)
         }
     }
 }

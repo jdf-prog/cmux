@@ -33,6 +33,8 @@ struct PersonalModelBrowser: View {
     @FocusState private var searching: Bool
     @State private var query = ""
     let router: Bool
+    /// A CC Switch card names its models without the catalog's `openrouter/`.
+    var hidesRouterPrefix = false
     @State private var loading = false
     @State private var failed = false
     @State private var favorites: [String] = []
@@ -113,7 +115,8 @@ struct PersonalModelBrowser: View {
                 HStack {
                     Image(systemName: active ? "checkmark.square.fill" : "square")
                         .foregroundStyle(active ? Color.accentColor : .secondary)
-                    Text(verbatim: id).lineLimit(1).truncationMode(.middle)
+                    Text(verbatim: hidesRouterPrefix && id.hasPrefix("openrouter/") ? String(id.dropFirst("openrouter/".count)) : id)
+                        .lineLimit(1).truncationMode(.middle)
                     Spacer()
                     if let price = prices[id] ?? (id.hasSuffix("-free") || id.hasSuffix(":free") ? "FREE" : nil) {
                         Text(verbatim: price).font(.caption.monospacedDigit()).foregroundStyle(.secondary)

@@ -93,7 +93,10 @@ struct PersonalProjectActions {
         ) else { return nil }
         // A launch hint only, superseded by usage reported by a live panel.
         if let panelID = workspace.focusedPanelId {
-            let model = request.model.trimmingCharacters(in: .whitespacesAndNewlines)
+            var model = request.model.trimmingCharacters(in: .whitespacesAndNewlines)
+            if request.ccSwitch?.usesOpenRouterNames == true, model.hasPrefix("openrouter/") {
+                model = String(model.dropFirst("openrouter/".count))
+            }
             workspace.personalAgentLaunch = (panelID, request.harnessID, model)
             // A shell command title can contain the first prompt. Keep the tab
             // tied to the task, with the requested model visible at launch.
