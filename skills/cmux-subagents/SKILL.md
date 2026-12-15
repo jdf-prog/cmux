@@ -24,6 +24,15 @@ conversation's context, or when a wrong answer would be acted on without a check
 
 ## Pick a model
 
+Both launchers accept these shortcuts in place of the model ID. Check the
+live catalog for availability and price before launching.
+
+- `default` selects `deepseek/deepseek-v4.1-flash-1214` for paid code analysis and tool tasks.
+- `batch` selects `qwen/qwen4-35b-a3b` for simple repetitive work.
+- `free` selects `meta/muse-ember-1.1:free` for free-only tasks.
+
+An explicit model ID takes precedence. Never select Nemotron.
+
 Prices and free tiers change weekly, so this skill keeps no price table. Read
 the live catalog; it needs no key:
 
@@ -36,7 +45,7 @@ python3 scripts/models.py --match deepseek
 The list is sorted by price, not by ability. To choose within it:
 
 - Prefer a model the user has named, or one recorded as working in the user's own notes or skills.
-- Free tiers have daily limits and answer 429 when exhausted. Fall back to the next paid model instead of retrying.
+- Free tiers have daily limits and answer 429 when exhausted. Stop on quota errors. Never turn a free task into a paid task without permission.
 - A model that has not been tried gets a one-step task first. Many cheap models handle one tool call well and drift on long chains.
 - After two runs that wander or loop, move up one tier. Do not keep paying for retries.
 

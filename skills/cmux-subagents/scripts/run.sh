@@ -15,6 +15,14 @@ MODEL="${1:?usage: run.sh <openrouter-model-id> <prompt> [claude arguments...]}"
 PROMPT="${2:?usage: run.sh <openrouter-model-id> <prompt> [claude arguments...]}"
 shift 2
 
+# Resolve once for both visible and headless launches. Never retry a free
+# request on a paid model or use the provider's implicit default.
+case "$MODEL" in
+  default) MODEL=deepseek/deepseek-v4.1-flash-1214 ;;
+  batch) MODEL=qwen/qwen4-35b-a3b ;;
+  free) MODEL=meta/muse-ember-1.1:free ;;
+esac
+
 KEY="${OPENROUTER_API_KEY:-}"
 if [ -z "$KEY" ]; then
   echo "no OpenRouter key: export OPENROUTER_API_KEY in the shell that starts the subagent" >&2
