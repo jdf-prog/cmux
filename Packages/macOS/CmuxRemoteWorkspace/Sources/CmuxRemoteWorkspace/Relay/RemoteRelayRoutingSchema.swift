@@ -34,7 +34,10 @@ struct RemoteRelayRoutingSchema {
             return surface.union(["terminal_lifecycle_id", "relay_port", "session_id", "lifecycle_id", "lifecycle_only"])
         case "agent.resolve_delivery_target": return workspace.union(["tty_name", "tty_resolution"])
         case "agent.hook.enqueue":
-            return surface.union(["agent", "subcommand", "payload", "relay_backed", "caller_tty"])
+            return surface.union([
+                "agent", "subcommand", "payload", "relay_backed", "caller_tty",
+                "replayed", "uncertain", "missed_before",
+            ])
         case "agent.message.poll":
             return ["surface_id", "poller_key", "register", "mark_delivered_read"]
         case "agent.message.claim":
@@ -103,6 +106,13 @@ struct RemoteRelayRoutingSchema {
             guard let callerTTY = rawTTY as? String,
                   callerTTY.utf8.count <= Self.maximumRelayAgentHookCallerTTYBytes,
                   !callerTTY.contains("\0") else { return "caller_tty" }
+        }
+        for key in ["replayed", "uncertain"] {
+            if let value = parameters[key], !Self.isJSONBoolean(value) { return key }
+        }
+        if let missed = parameters["missed_before"] {
+            guard !Self.isJSONBoolean(missed), let count = missed as? Int,
+                  (0...RemoteRelayAgentHookReplay.maximumMissedCount).contains(count) else { return "missed_before" }
         }
         return nil
     }

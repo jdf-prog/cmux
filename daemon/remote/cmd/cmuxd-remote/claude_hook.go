@@ -104,10 +104,9 @@ func runClaudeHookRelay(socketPath string, args []string, refreshAddr func() str
 	if !ok {
 		return 0
 	}
-	// Delivery is best effort: a slow or missing relay must not hold the agent.
-	if _, err := socketRoundTripV2Until(delivery.socketPath, "agent.hook.enqueue", params, delivery.refreshAddr, deadline); err != nil {
-		logClaudeHookDrop("%s: relay %s did not accept the event: %v", args[0], delivery.socketPath, err)
-	}
+	// A slow or missing relay must not hold the agent: what cannot be
+	// delivered in time waits in the spool.
+	deliverClaudeHook(delivery.socketPath, params, delivery.refreshAddr, deadline)
 	return 0
 }
 

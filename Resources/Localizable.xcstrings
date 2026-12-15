@@ -682614,6 +682614,29 @@
           }
         }
       }
+    },
+    "remoteAgent.reportsMissed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote agent updates lost while SSH was disconnected: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH 切断中に失われたリモートエージェントの更新: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH 断开期间丢失的远端 Agent 更新：%@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

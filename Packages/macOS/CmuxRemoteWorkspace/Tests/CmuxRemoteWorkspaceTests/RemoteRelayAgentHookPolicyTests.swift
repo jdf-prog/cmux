@@ -66,6 +66,44 @@ struct RemoteRelayAgentHookPolicyTests {
         #expect(try evaluate(parameters) == .allow)
     }
 
+    /// Replay markers are typed, optional, and never reach the delivery queue.
+    @Test("replay markers are admitted only as booleans and a bounded count")
+    func replayMarkersAreTyped() throws {
+        let markers: [String: Any] = ["replayed": true, "uncertain": true, "missed_before": 3]
+        let parameters = hookParameters(overrides: markers)
+        #expect(authorize(parameters) == .allowed)
+        #expect(try evaluate(parameters) == .allow)
+        #expect(authorize(hookParameters(surfaceID: UUID(), overrides: markers)) != .allowed)
+        let admitted = try #require(RemoteRelayAgentHookAdmission().queueParameters(from: parameters))
+        #expect(markers.keys.allSatisfy { admitted[$0] == nil })
+
+        let invalid: [(String, Any)] = [
+            ("replayed", "true"), ("replayed", 1), ("uncertain", ["id"]),
+            ("missed_before", -1), ("missed_before", true), ("missed_before", "3"), ("missed_before", 1_000_001),
+        ]
+        for (key, value) in invalid {
+            #expect(authorize(hookParameters(overrides: [key: value])) != .allowed, "\(key)=\(value)")
+            #expect(try evaluate(hookParameters(overrides: [key: value])) != .allow, "\(key)=\(value)")
+        }
+    }
+
+    /// Only an uncertain replay of an accepted event is a repeat.
+    @Test("an event whose answer was lost is not delivered twice")
+    func ledgerRecognizesRepeats() {
+        let ledger = RemoteRelayAgentHookLedger(capacity: 2)
+        let live = hookParameters()
+        let uncertain = hookParameters(overrides: ["replayed": true, "uncertain": true])
+        #expect(!ledger.isRepeat(uncertain), "It never arrived the first time")
+        ledger.recordAccepted(live)
+        #expect(ledger.isRepeat(uncertain))
+        #expect(!ledger.isRepeat(live), "The same prompt sent twice is two events")
+        #expect(!ledger.isRepeat(hookParameters(overrides: ["replayed": true])))
+        #expect(!ledger.isRepeat(hookParameters(overrides: ["replayed": true, "uncertain": true, "subcommand": "stop"])))
+        ledger.recordAccepted(hookParameters(overrides: ["subcommand": "stop"]))
+        ledger.recordAccepted(hookParameters(overrides: ["subcommand": "session-end"]))
+        #expect(!ledger.isRepeat(uncertain), "Memory is bounded")
+    }
+
     /// Hooks cannot target a surface or workspace the relay does not own.
     @Test("hooks cannot target a surface or workspace the relay does not own")
     func foreignTargetsAreDenied() {

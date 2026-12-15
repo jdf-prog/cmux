@@ -191,6 +191,7 @@ class TerminalController {
                 maximumConcurrentReloadConfigurationWaiters
         )
     private nonisolated let agentHookDeliveryQueue: AgentHookDeliveryQueue
+    private nonisolated let relayHookLedger = RemoteRelayAgentHookLedger()
     /// Process-wide proxy-tunnel broker (one shared tunnel per remote transport across all
     /// windows), constructed at this app-hub composition point and injected into each
     /// `WorkspaceRemoteSessionController`; ownership moves to the composition root with the
@@ -1869,7 +1870,11 @@ class TerminalController {
             // Relay provenance survives only after the ingress gate authorized
             // the owner workspace and surface selectors.
             let enqueueParams: [String: Any]?
-            if request.params[WorkspaceRemoteRelayCommandRewriter.remoteWorkspaceIDKey] != nil {
+            let isRelayEvent = request.params[WorkspaceRemoteRelayCommandRewriter.remoteWorkspaceIDKey] != nil
+            if isRelayEvent {
+                if relayHookLedger.isRepeat(request.params) {
+                    return v2Ok(id: request.id, result: ["queued": true, "repeat": true])
+                }
                 enqueueParams = RemoteRelayAgentHookAdmission().queueParameters(from: request.params)
             } else {
                 enqueueParams = request.params
@@ -1907,6 +1912,15 @@ class TerminalController {
                         defaultValue: "Agent hook delivery queue is full"
                     )
                 )
+            }
+            if isRelayEvent {
+                relayHookLedger.recordAccepted(request.params)
+                if let missed = RemoteRelayAgentHookReplay(parameters: request.params)?.missedBefore, missed > 0,
+                   let owner = (request.params["workspace_id"] as? String).flatMap(UUID.init(uuidString:)) {
+                    Task { @MainActor in
+                        AppDelegate.shared?.workspaceFor(tabId: owner)?.noteRemoteAgentReportsMissed(missed)
+                    }
+                }
             }
             return v2Ok(id: request.id, result: ["queued": true])
         case "agent.hook.barrier":

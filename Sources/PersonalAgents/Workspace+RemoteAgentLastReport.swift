@@ -77,6 +77,21 @@ extension Workspace {
         }
     }
 
+    /// The remote host could not keep every report while the connection was down.
+    func noteRemoteAgentReportsMissed(_ count: Int) {
+        sidebarMetadata.appendLogEntry(
+            message: String.localizedStringWithFormat(
+                String(
+                    localized: "remoteAgent.reportsMissed",
+                    defaultValue: "Remote agent updates lost while SSH was disconnected: %@"
+                ),
+                count.formatted()
+            ),
+            level: .warning,
+            source: "remote"
+        )
+    }
+
     /// The agent reported again, ended, or lost its pane: the old report is done.
     func dropRemoteAgentLastReport(agentKey: String) {
         guard remoteAgentLastReports.removeValue(forKey: agentKey) != nil else { return }

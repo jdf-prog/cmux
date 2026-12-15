@@ -173,6 +173,9 @@ doneFlags:
 		if len(cmdArgs) > 0 && (cmdArgs[0] == "install" || cmdArgs[0] == "uninstall") {
 			return runClaudeHookInstall(cmdArgs, os.Stdout, os.Stderr)
 		}
+		if len(cmdArgs) == 1 && cmdArgs[0] == "replay" {
+			return runClaudeHookReplay(socketPath)
+		}
 		return runClaudeHookRelay(socketPath, cmdArgs, refreshAddr, os.Stdin, os.Stdout)
 	}
 	if socketPath == "" {
@@ -1273,6 +1276,19 @@ func socketRoundTripV2(socketPath, method string, params map[string]any, refresh
 	return socketRoundTripV2Until(socketPath, method, params, refreshAddr, time.Time{})
 }
 
+// relayServerError is an error the server answered with.
+type relayServerError struct{ code, message string }
+
+func (e *relayServerError) Error() string {
+	return fmt.Sprintf("server error [%s]: %s", e.code, e.message)
+}
+
+// relayUnansweredError is a request that may have arrived: it was at least
+// partly written and no answer came back.
+type relayUnansweredError struct{ error }
+
+func (e *relayUnansweredError) Unwrap() error { return e.error }
+
 // socketRoundTripV2Until bounds the whole request (dial, relay handshake,
 // write, and response) by deadline. A zero deadline keeps the default
 // 15-second response wait.
@@ -1303,7 +1319,7 @@ func socketRoundTripV2Until(socketPath, method string, params map[string]any, re
 		_ = conn.SetDeadline(deadline)
 	}
 	if _, err := conn.Write(append(payload, '\n')); err != nil {
-		return "", fmt.Errorf("failed to send request: %w", err)
+		return "", &relayUnansweredError{fmt.Errorf("failed to send request: %w", err)}
 	}
 
 	if deadline.IsZero() {
@@ -1312,7 +1328,7 @@ func socketRoundTripV2Until(socketPath, method string, params map[string]any, re
 	reader := bufio.NewReader(conn)
 	line, err := reader.ReadString('\n')
 	if err != nil {
-		return "", fmt.Errorf("failed to read response: %w", err)
+		return "", &relayUnansweredError{fmt.Errorf("failed to read response: %w", err)}
 	}
 
 	// Parse the response to check for errors
@@ -1325,7 +1341,7 @@ func socketRoundTripV2Until(socketPath, method string, params map[string]any, re
 		if errObj, _ := resp["error"].(map[string]any); errObj != nil {
 			code, _ := errObj["code"].(string)
 			msg, _ := errObj["message"].(string)
-			return "", fmt.Errorf("server error [%s]: %s", code, msg)
+			return "", &relayServerError{code: code, message: msg}
 		}
 		return "", fmt.Errorf("server returned error response")
 	}

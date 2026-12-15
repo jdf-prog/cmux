@@ -51,6 +51,40 @@ struct RemoteCodexWrapperProvisioningTests {
             == "remote-codex-wrapper\n")
     }
 
+    @Test("a reconnect replays kept hook events once, and only when some are waiting")
+    func hookReplayStartsOnlyWithKeptEvents() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("cmux-hook-replay-\(UUID().uuidString)", isDirectory: true)
+        let bin = root.appendingPathComponent(".cmux/bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cli = bin.appendingPathComponent("cmux")
+        try "#!/bin/sh\nprintf '%s %s\\n' \"$CMUX_SOCKET_PATH\" \"$*\" >> \"$HOME/calls\"\n"
+            .write(to: cli, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cli.path)
+        let calls = root.appendingPathComponent("calls")
+
+        func run() throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/sh")
+            process.arguments = ["-c", RemoteSessionCoordinator.hookReplayStartScript(relayPort: 64_045)]
+            process.environment = ["HOME": root.path, "PATH": "/usr/bin:/bin"]
+            try process.run()
+            process.waitUntilExit()
+            #expect(process.terminationStatus == 0)
+        }
+
+        try run()
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent(".cmux/hook-spool/64045"), withIntermediateDirectories: true
+        )
+        try run()
+        for _ in 0..<100 where !FileManager.default.fileExists(atPath: calls.path) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(try String(contentsOf: calls, encoding: .utf8) == "127.0.0.1:64045 claude-hook replay\n")
+    }
+
     @Test("relay metadata fails and removes the temporary Codex wrapper when chmod fails")
     func codexWrapperInstallFailureIsAtomic() throws {
         let root = FileManager.default.temporaryDirectory

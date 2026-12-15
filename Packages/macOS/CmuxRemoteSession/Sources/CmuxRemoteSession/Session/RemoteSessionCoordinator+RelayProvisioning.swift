@@ -256,6 +256,18 @@ extension RemoteSessionCoordinator {
         CMUXRELAYAUTH
         chmod 600 "$HOME/.cmux/relay/\(relayPort).auth"
         printf '%s' '127.0.0.1:\(relayPort)' > "$HOME/.cmux/socket_addr"
+        \(hookReplayStartScript(relayPort: relayPort))
+        """
+    }
+
+    /// Sends hook events the host kept while this relay was down. It starts
+    /// nothing when none are waiting, runs once per connection, and is detached
+    /// so it cannot hold the SSH command that installs the relay.
+    static func hookReplayStartScript(relayPort: Int) -> String {
+        """
+        if [ -d "$HOME/.cmux/hook-spool/\(relayPort)" ]; then
+          ( CMUX_SOCKET_PATH='127.0.0.1:\(relayPort)' "$HOME/.cmux/bin/cmux" claude-hook replay </dev/null >/dev/null 2>&1 & )
+        fi
         """
     }
 
