@@ -145,6 +145,7 @@ struct PersonalAgentForm: View {
     private var additional: [String] { extras[agent.id] ?? [] }
     private var models: [String] { ([draft.model] + additional).filter { !$0.isEmpty } }
     @State private var selected = 0
+    @State private var staleCard = false
     @State private var drafts: [String: PersonalAgentLaunchRequest] = [:]
     private var agent: PersonalAgentHarness { harnesses[selected] }
     private var draft: PersonalAgentLaunchRequest {
@@ -163,6 +164,9 @@ struct PersonalAgentForm: View {
     }
 
     private var validation: String? {
+        if staleCard {
+            return String(localized: "personalAgent.form.ccSwitch.stale", defaultValue: "This CC Switch choice changed. Close this window and open New Agent again.")
+        }
         if draft.useOpenRouter && models.isEmpty {
             return String(localized: "studio.models.required", defaultValue: "Select an OpenRouter model.")
         }
@@ -230,7 +234,14 @@ struct PersonalAgentForm: View {
                     finish(nil)
                 }.keyboardShortcut(.cancelAction)
                 Button(startTitle) {
-                    if let requests = try? draft.expanded(with: additional), !showModels { finish(requests) }
+                    guard !showModels, let requests = try? draft.expanded(with: additional) else { return }
+                    // CC Switch may have moved this account into the shared
+                    // slot, or removed the card, since the form opened.
+                    if let card = draft.ccSwitch, !CCSwitchAgentMetadata.load().sessions.contains(card) {
+                        staleCard = true
+                        return
+                    }
+                    finish(requests)
                 }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(validation != nil)
             }.controlSize(.large)
         }
@@ -283,11 +294,18 @@ struct PersonalAgentForm: View {
         if draft.useOpenRouter {
             return catalog.choices(for: .openCode).filter { $0.id.hasPrefix("openrouter/") }
         }
+        if let card = draft.ccSwitch, !card.isAccount {
+            let own = card.models.map { PersonalAgentModels.Choice(id: card.usesOpenRouterNames ? "openrouter/" + $0 : $0, efforts: []) }
+            guard card.usesOpenRouterNames else { return own }
+            return own + catalog.choices(for: .openCode).filter { item in
+                item.id.hasPrefix("openrouter/") && !own.contains { $0.id == item.id }
+            }
+        }
         return catalog.choices(for: agent).filter { !$0.id.hasPrefix("openrouter/") }
     }
 
     private var efforts: [String] {
-        if draft.useOpenRouter || !additional.isEmpty { return [] }
+        if draft.useOpenRouter || draft.ccSwitch?.isAccount == false || !additional.isEmpty { return [] }
         if let choice = modelChoices.first(where: { $0.id == draft.model }) {
             return choice.efforts
         }
@@ -324,7 +342,7 @@ struct PersonalAgentForm: View {
             }.popover(isPresented: $showModels) {
                 PersonalModelBrowser(tool: agent.id, presets: modelChoices.map(\.id),
                     selection: Binding(get: { models }, set: { select($0) }),
-                    prices: $prices, router: draft.useOpenRouter)
+                    prices: $prices, router: draft.useOpenRouter || draft.ccSwitch?.usesOpenRouterNames == true)
             }
         }
     }
@@ -346,8 +364,65 @@ struct PersonalAgentForm: View {
         }.font(.callout)
     }
 
+    private var switchSessions: [CCSwitchAgentMetadata.Session] {
+        switchMetadata.sessions.filter { $0.tool == agent.id }
+    }
+
+    /// One place to choose what this session runs on. Only the first choice
+    /// follows CC Switch's global selection.
+    private var switchPicker: some View {
+        let accounts = switchSessions.filter(\.isAccount)
+        let cards = switchSessions.filter { !$0.isAccount }
+        let title = "CC Switch"
+        return field(title) {
+            Picker(title, selection: Binding(
+                get: { draft.ccSwitch?.id ?? "" },
+                set: { id in
+                    let card = switchSessions.first { $0.id == id }
+                    var item = draft
+                    item.ccSwitch = card
+                    item.model = card?.models.first.map { card?.usesOpenRouterNames == true ? "openrouter/" + $0 : $0 } ?? ""
+                    item.effort = ""
+                    item.profile = ""
+                    drafts[agent.id] = item
+                    extras[agent.id] = []
+                    staleCard = false
+                }
+            )) {
+                Text(String(format: String(localized: "personalAgent.form.ccSwitch.follow", defaultValue: "Follow current: %@"),
+                            switchMetadata.tools[agent.id]?.providerAlias ?? "CLI")).tag("")
+                if !accounts.isEmpty {
+                    Section(String(localized: "personalAgent.form.ccSwitch.accounts", defaultValue: "Accounts, this session only")) {
+                        ForEach(accounts) { Text(verbatim: $0.label).tag($0.id) }
+                    }
+                }
+                if !cards.isEmpty {
+                    Section(String(localized: "personalAgent.form.ccSwitch.cards", defaultValue: "Metered providers, this session only")) {
+                        ForEach(cards) { Text(verbatim: $0.label).tag($0.id) }
+                    }
+                }
+            }.labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
+        }.controlSize(.large)
+    }
+
+    private var switchText: String {
+        if let card = draft.ccSwitch {
+            return card.isAccount
+                ? String(localized: "personalAgent.form.ccSwitch.accountHelp", defaultValue: "Only this session uses this account’s subscription. Do not make it CC Switch’s current account while the session runs, or it may have to sign in again.")
+                : String(localized: "personalAgent.form.ccSwitch.cardHelp", defaultValue: "Only this session uses this provider, billed per use. Keep CC Switch open while it runs.")
+        }
+        if !draft.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return String(localized: "personalAgent.form.modelOverride", defaultValue: "Model override for this session")
+        }
+        if switchSessions.isEmpty {
+            return cliConfigurationText + " " + String(localized: "personalAgent.form.ccSwitch.enable", defaultValue: "To choose per session, turn on sharing with local apps in CC Switch settings.")
+        }
+        return cliConfigurationText
+    }
+
     @ViewBuilder private var options: some View {
-        if agent.modelFlag != nil {
+        if !switchSessions.isEmpty { switchPicker }
+        if agent.id == "opencode" {
             Picker(String(localized: "studio.models.provider", defaultValue: "Provider"), selection: Binding(
                 get: { draft.useOpenRouter },
                 set: { router in
@@ -356,7 +431,6 @@ struct PersonalAgentForm: View {
                     item.model = ""
                     item.effort = ""
                     item.profile = ""
-                    item.loginSlot = ""
                     item.initialPrompt = ""
                     drafts[agent.id] = item
                     extras[agent.id] = []
@@ -381,28 +455,12 @@ struct PersonalAgentForm: View {
             Text(String(localized: "studio.models.shared", defaultValue: "Each model receives the same prompt in the same folder. Sessions may edit the same files and incur separate charges."))
                 .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
         }
-        if !draft.useOpenRouter && (agent.id == "codex" || agent.id == "claude") {
-            menu(String(localized: "personalAgent.form.loginSlot", defaultValue: "Login"), PersonalAgentLaunchRequest.loginSlots, \.loginSlot)
-                .onChange(of: draft.loginSlot) { _, slot in
-                    if !slot.isEmpty { binding(\.profile).wrappedValue = "" }
-                }
-        }
-        if !draft.useOpenRouter, agent.id == "codex", draft.loginSlot.isEmpty, !catalog.profiles.isEmpty {
+        if agent.id == "codex", draft.ccSwitch == nil, !catalog.profiles.isEmpty {
             menu(String(localized: "personalAgent.form.profile", defaultValue: "Codex profile"), catalog.profiles, \.profile)
         }
-        if draft.useOpenRouter {
-            if agent.id != "opencode" {
-                Text(String(localized: "studio.models.key", defaultValue: "Requires OPENROUTER_API_KEY in your login shell. Uses OpenRouter billing for this session."))
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-        } else if !draft.loginSlot.isEmpty {
-            Text(String(localized: "personalAgent.form.loginHelp", defaultValue: "Separate CLI login. Sign in on first use. The same letter reuses this tool’s login and settings."))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        } else if let switchApp, agent.id == "claude" || agent.id == "codex" {
+        if let switchApp, agent.id == "claude" || agent.id == "codex" {
             HStack(spacing: 8) {
-                Text(draft.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    ? cliConfigurationText
-                    : String(localized: "personalAgent.form.modelOverride", defaultValue: "Model override for this session"))
+                Text(switchText)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)

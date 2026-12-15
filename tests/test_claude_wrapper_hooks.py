@@ -1649,6 +1649,26 @@ def test_settings_cache_rejects_symlinked_directory(failures: list[str]) -> None
     )
 
 
+def test_cc_switch_session_settings_survive_resume_capture(failures: list[str]) -> None:
+    """The recorded launch names the CC Switch file, so a resume keeps the provider."""
+    with tempfile.TemporaryDirectory(prefix="cmux-cc-switch-") as td:
+        directory = Path(td) / ".cc-switch" / "agent-sessions"
+        directory.mkdir(parents=True)
+        card = directory / "claude-p1.json"
+        other = Path(td) / "other.json"
+        for path in (card, other):
+            path.write_text('{"env":{"ANTHROPIC_BASE_URL":"http://127.0.0.1:1"}}', encoding="utf-8")
+        for path, kept in ((card, True), (other, False)):
+            code, real_argv, _, stderr, _, _, _, _, _, launch_argv_b64 = run_wrapper(
+                socket_state="live", argv=["--settings", str(path), "--model", "vendor/m"]
+            )
+            expect(code == 0, f"cc switch capture: wrapper exited {code}: {stderr}", failures)
+            expect(real_argv.count("--settings") == 1, f"cc switch capture: one settings flag, got {real_argv}", failures)
+            captured = decode_nul_argv(launch_argv_b64)[1:]
+            wanted = (["--settings", str(path)] if kept else []) + ["--model", "vendor/m"]
+            expect(captured == wanted, f"cc switch capture: expected {wanted}, got {captured}", failures)
+
+
 def test_plain_claude_launch_argv_has_no_empty_argument(failures: list[str]) -> None:
     code, _, _, stderr, _, _, _, _, _, launch_argv_b64 = run_wrapper(
         socket_state="live",
@@ -3950,6 +3970,7 @@ def main() -> int:
     test_large_settings_file_is_merged_without_argv_growth(failures)
     test_settings_artifact_survives_tmpdir_purge(failures)
     test_settings_cache_rejects_symlinked_directory(failures)
+    test_cc_switch_session_settings_survive_resume_capture(failures)
     test_plain_claude_launch_argv_has_no_empty_argument(failures)
     test_command_like_invocations_bypass_hook_injection(failures)
     test_hidden_attach_subcommand_bypasses_hook_injection(failures)

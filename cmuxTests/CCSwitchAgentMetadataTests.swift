@@ -28,9 +28,45 @@ import Testing
         #expect(metadata.tools["codex"]?.summary == "Official")
     }
 
+    @Test func theExportOffersCardsForOneSession() {
+        let metadata = decode("""
+        {"schema":2,"tools":[],"sessions":[
+          {"tool":"claude","id":"a","label":"Claude A","kind":"account","config_dir":"/h/a"},
+          {"tool":"claude","id":"b","label":"OpenRouter","kind":"claude_settings","settings_file":"/h/b.json","models":["v/m","bad;id"]},
+          {"tool":"codex","id":"c","label":"Relay","kind":"codex_provider","token_file":"/h/t","models":["m"],
+           "base_url":"http://127.0.0.1:15731/session/codex/c/v1"}
+        ]}
+        """)
+
+        #expect(metadata.sessions.map(\.id) == ["a", "b", "c"])
+        #expect(metadata.sessions[0].target == .account(configDirectory: "/h/a"))
+        #expect(metadata.sessions[1].models == ["v/m"])
+        #expect(metadata.sessions[1].usesOpenRouterNames)
+        #expect(!metadata.sessions[2].usesOpenRouterNames)
+    }
+
+    /// The file decides where a session sends its work, so a choice that leaves
+    /// this computer or could change the launch command is dropped.
+    @Test func unexpectedSessionChoicesAreLeftOut() {
+        func count(_ fields: String) -> Int {
+            decode(#"{"schema":2,"tools":[],"sessions":[{"id":"a","label":"A",\#(fields)}]}"#).sessions.count
+        }
+        let codex = #""tool":"codex","kind":"codex_provider","token_file":"/t","models":["m"],"base_url":"#
+        #expect(count(codex + #""http://127.0.0.1:1/session/codex/a/v1""#) == 1)
+        for address in ["https://relay.example.test/v1", "http://127.0.0.1:1@evil.test/session/codex/a/v1",
+                        "http://127.0.0.1:1/session/codex/a'b/v1", "http://127.0.0.1:1/session/codex/a/v1\\n"] {
+            #expect(count(codex + "\"\(address)\"") == 0)
+        }
+        for path in ["relative", "/a'; id; '", "/a/../b", #"/a\"b"#, "/"] {
+            #expect(count(#""tool":"claude","kind":"account","config_dir":"\#(path)""#) == 0)
+        }
+        #expect(count(#""tool":"codex","kind":"account","config_dir":"/a""#) == 0)
+        #expect(count(#""tool":"claude","kind":"new_kind""#) == 0)
+    }
+
     @Test func aFileFromANewerSchemaIsTreatedAsNoInformation() {
         let metadata = decode("""
-        {"schema":2,"tools":[{"tool":"claude","provider_alias":"Relay A","model_id":"m"}]}
+        {"schema":3,"tools":[{"tool":"claude","provider_alias":"Relay A","model_id":"m"}]}
         """)
 
         #expect(metadata == .empty)

@@ -681511,52 +681511,6 @@
         }
       }
     },
-    "personalAgent.form.loginHelp": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Separate CLI login. Sign in on first use. The same letter reuses this tool’s login and settings."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "初回は個別にログインしてください。同じ文字を選ぶと、このツールのログインと設定を再利用します。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "独立登录，首次使用需登录。选择同一字母会复用该工具的登录和设置。"
-          }
-        }
-      }
-    },
-    "personalAgent.form.loginSlot": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Login"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ログイン"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录账号"
-          }
-        }
-      }
-    },
     "studio.models.clear": {
       "extractionState": "manual",
       "localizations": {
@@ -681645,29 +681599,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "モデルをお気に入りに登録"
-          }
-        }
-      }
-    },
-    "studio.models.key": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Requires OPENROUTER_API_KEY in your login shell. Uses OpenRouter billing for this session."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "需在登录 Shell 中设置 OPENROUTER_API_KEY。本会话由 OpenRouter 计费。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ログインシェルに OPENROUTER_API_KEY が必要です。このセッションは OpenRouter で課金されます。"
           }
         }
       }
@@ -683140,6 +683071,167 @@
           "stringUnit": {
             "state": "translated",
             "value": "恢复与“%@”的审阅…"
+          }
+        }
+      }
+    },
+    "personalAgent.form.ccSwitch.accountHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only this session uses this account’s subscription. Do not make it CC Switch’s current account while the session runs, or it may have to sign in again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このセッションだけがこのアカウントのサブスクリプションを使います。実行中に CC Switch の現在のアカウントに切り替えると、再ログインが必要になる場合があります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅本会话使用该账号的订阅。会话运行期间不要在 CC Switch 里把它切成当前账号，否则可能需要重新登录。"
+          }
+        }
+      }
+    },
+    "personalAgent.form.ccSwitch.accounts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accounts, this session only"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウント（このセッションのみ）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方账号（仅本会话）"
+          }
+        }
+      }
+    },
+    "personalAgent.form.ccSwitch.cardHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only this session uses this provider, billed per use. Keep CC Switch open while it runs."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このセッションだけがこのプロバイダーを従量課金で使います。実行中は CC Switch を開いたままにしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅本会话使用该供应商，按量计费。运行期间请保持 CC Switch 打开。"
+          }
+        }
+      }
+    },
+    "personalAgent.form.ccSwitch.cards": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metered providers, this session only"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "従量課金プロバイダー（このセッションのみ）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第三方按量计费（仅本会话）"
+          }
+        }
+      }
+    },
+    "personalAgent.form.ccSwitch.enable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To choose per session, turn on sharing with local apps in CC Switch settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セッションごとに選ぶには、CC Switch の設定でローカルアプリとの共有をオンにしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "想按会话选择，请在 CC Switch 设置里打开“允许本机其他应用按会话选用供应商”。"
+          }
+        }
+      }
+    },
+    "personalAgent.form.ccSwitch.follow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow current: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の設定に従う: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随当前：%@"
+          }
+        }
+      }
+    },
+    "personalAgent.form.ccSwitch.stale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This CC Switch choice changed. Close this window and open New Agent again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この CC Switch の選択肢は変更されました。このウィンドウを閉じて、新規エージェントを開き直してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个 CC Switch 选项已变化，请关闭窗口后重新打开“新建 Agent”。"
           }
         }
       }

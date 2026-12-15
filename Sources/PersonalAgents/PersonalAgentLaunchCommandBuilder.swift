@@ -30,9 +30,6 @@ struct PersonalAgentLaunchCommandBuilder {
     /// a failed start stays readable instead of closing the session.
     var keepsShellAfterExit = true
 
-    var loginRoot = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".cmux-agent-logins")
-
     func launch(for request: PersonalAgentLaunchRequest) throws -> Launch {
         guard let harness = PersonalAgentHarness.harness(id: request.harnessID) else {
             throw Failure.unknownHarness
@@ -51,19 +48,38 @@ struct PersonalAgentLaunchCommandBuilder {
             words += ["--profile", request.profile]
         }
 
-        let model = trimmed(request.model)
+        var model = trimmed(request.model)
         let openCode = harness.id == "opencode"
         if request.useOpenRouter {
-            guard ["opencode", "claude", "codex"].contains(harness.id),
-                  request.profile.isEmpty, request.loginSlot.isEmpty,
-                  model.hasPrefix("openrouter/"), model.split(separator: "/").count >= 3,
+            guard openCode, request.ccSwitch == nil, model.hasPrefix("openrouter/"),
+                  model.split(separator: "/").count >= 3,
                   !model.contains("//"), !model.hasSuffix("/") else { throw Failure.invalidModel }
-            if harness.id == "codex" {
-                words += ["-c", "model_provider=cmux_router",
-                          "-c", "model_providers.cmux_router.name=OpenRouter",
-                          "-c", "model_providers.cmux_router.base_url=https://openrouter.ai/api/v1",
-                          "-c", "model_providers.cmux_router.env_key=OPENROUTER_API_KEY",
-                          "-c", "model_providers.cmux_router.wire_api=responses"]
+        }
+        var accountDirectory: String?
+        if let card = request.ccSwitch {
+            guard card.tool == harness.id, request.profile.isEmpty else { throw Failure.invalidProfile }
+            switch card.target {
+            case let .account(directory):
+                accountDirectory = directory
+            case let .claudeSettings(file, _):
+                // A file, not environment variables: the user's settings.json
+                // outranks those, so a later global switch would redirect the
+                // session. It also keeps the choice when the session resumes.
+                words += ["--settings", "'\(file)'"]
+            case let .codexProvider(baseURL, tokenFile, _):
+                // Codex runs `cat` for the token, so it never enters argv.
+                words += [
+                    "-c", "model_provider=ccswitch_session",
+                    "-c", """
+                    'model_providers.ccswitch_session={name="CC Switch",base_url="\(baseURL)",\
+                    wire_api="responses",auth={command="/bin/cat",args=["\(tokenFile)"]}}'
+                    """,
+                ]
+            }
+            if model.isEmpty {
+                model = card.models.first ?? ""
+            } else if card.usesOpenRouterNames, model.hasPrefix("openrouter/") {
+                model = String(model.dropFirst("openrouter/".count))
             }
         }
         if openCode && !model.isEmpty {
@@ -73,8 +89,7 @@ struct PersonalAgentLaunchCommandBuilder {
         }
         if !model.isEmpty, let flag = harness.modelFlag {
             guard isSafeModelName(model) else { throw Failure.invalidModel }
-            let routed = request.useOpenRouter && !openCode ? String(model.dropFirst("openrouter/".count)) : model
-            words += [flag, "'\(routed)'"]
+            words += [flag, "'\(model)'"]
         }
 
         let permissionMode = trimmed(request.permissionMode)
@@ -107,48 +122,18 @@ struct PersonalAgentLaunchCommandBuilder {
         }
 
         var command = words.joined(separator: " ")
-        if request.useOpenRouter && !openCode {
-            // Resolve in the child after login. Never put the key in launch metadata or argv.
-            let setup = harness.id == "claude" ? """
-            unset -m "ANTHROPIC_*" "CLAUDE_CODE_USE_*" "CLAUDE_CODE_OAUTH_*"
-            export ANTHROPIC_API_KEY="" ANTHROPIC_AUTH_TOKEN="$OPENROUTER_API_KEY"
-            export ANTHROPIC_BASE_URL=https://openrouter.ai/api
-            export ANTHROPIC_MODEL="$1" ANTHROPIC_DEFAULT_HAIKU_MODEL="$1" ANTHROPIC_DEFAULT_SONNET_MODEL="$1" ANTHROPIC_DEFAULT_OPUS_MODEL="$1"
-            """ : "unset OPENAI_API_KEY OPENAI_BASE_URL CODEX_API_KEY"
+        if let accountDirectory {
+            // Run after login profiles, in the agent process only. A missing
+            // directory must never start an agent with the default account.
             let script = """
-            [[ -n "$OPENROUTER_API_KEY" ]] || { print -u2 "OPENROUTER_API_KEY ?"; exit 2; }
-            \(setup)
+            [[ -d "$1" ]] || { print -u2 "CC Switch account ?: $1"; exit 1; }
+            unset -m "ANTHROPIC_*" "CLAUDE_CODE_USE_*" "CLAUDE_CODE_OAUTH_*"
+            unset CLAUDE_SECURESTORAGE_CONFIG_DIR CLAUDECODE CLAUDE_CODE_ENTRYPOINT
+            export CLAUDE_CONFIG_DIR="$1"
             shift
             exec "$@"
             """
-            let id = model.dropFirst("openrouter/".count)
-            command = "/bin/zsh -fc '\(script)' cmux '\(id)' " + command
-        }
-        if !request.loginSlot.isEmpty {
-            guard ["claude", "codex"].contains(harness.id),
-                  PersonalAgentLaunchRequest.loginSlots.contains(request.loginSlot),
-                  request.profile.isEmpty else { throw Failure.invalidProfile }
-            let slot = harness.id + "-" + request.loginSlot
-            // Run after login profiles, in the agent process only. Never let a
-            // failed directory setup start an agent with the default account.
-            let script = """
-            umask 077
-            root=$1
-            [[ "$root" == /* && "$root" != / ]] || exit 1
-            dir=$root/$2
-            shift 2
-            for folder in "$root" "$dir"; do
-                [[ ! -L "$folder" ]] || exit 1
-                [[ -d "$folder" ]] || /bin/mkdir -m 700 "$folder" || [[ -d "$folder" ]] || exit 1
-                [[ -O "$folder" && ! -L "$folder" ]] || exit 1
-            done
-            unset -m "ANTHROPIC_*" "CLAUDE_CODE_USE_*" "CLAUDE_CODE_OAUTH_*" "OPENAI_*" "AZURE_OPENAI_*"
-            unset CLAUDE_CONFIG_DIR CLAUDE_SECURESTORAGE_CONFIG_DIR CLAUDECODE CLAUDE_CODE_ENTRYPOINT CODEX_HOME CODEX_API_KEY CODEX_ACCESS_TOKEN
-            export \(harness.id == "claude" ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME")="$dir"
-            exec "$@"
-            """
-            environment["CMUX_AGENT_LOGIN_ROOT"] = loginRoot.path
-            command = "/bin/zsh -fc '\(script)' cmux \"$CMUX_AGENT_LOGIN_ROOT\" \(slot) " + command
+            command = "/bin/zsh -fc '\(script)' cmux '\(accountDirectory)' " + command
         }
         if keepsShellAfterExit {
             command += "; exec \"$SHELL\" -l"

@@ -175,49 +175,79 @@ import Testing
 }
 
 extension PersonalAgentLaunchCommandBuilderTests {
-    @Test func separateLoginRejectsInvalidSlotsAndGlobalProfiles() {
-        for (tool, slot, profile) in [("codex", "../A", ""), ("claude", "A;id", ""), ("codex", "B", "work"), ("pi", "A", "")] {
-            #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.invalidProfile) {
-                try builder.launch(for: .init(harnessID: tool, workingDirectory: "/tmp", loginSlot: slot, profile: profile))
-            }
+    private func card(_ tool: String, _ target: CCSwitchAgentMetadata.Session.Target, label: String = "Relay")
+        -> CCSwitchAgentMetadata.Session {
+        .init(tool: tool, id: "p1", label: label, target: target)
+    }
+
+    @Test func aClaudeCardStartsFromItsSettingsFile() throws {
+        var request = PersonalAgentLaunchRequest(harnessID: "claude", workingDirectory: "/tmp")
+        request.ccSwitch = card("claude", .claudeSettings(file: "/a b/claude-p1.json", models: ["vendor/m", "x"]), label: "OpenRouter")
+        // With no model picked, the card's own first model is used.
+        #expect(try builder.launch(for: request).command == "claude --settings '/a b/claude-p1.json' --model 'vendor/m'")
+        request.model = "openrouter/meta/muse"
+        let launch = try builder.launch(for: request)
+        #expect(launch.command.hasSuffix("--model 'meta/muse'"))
+        #expect(launch.environment.isEmpty)
+    }
+
+    @Test func aCodexCardIsAProviderWhoseTokenStaysInItsFile() throws {
+        var request = PersonalAgentLaunchRequest(harnessID: "codex", workingDirectory: "/tmp")
+        request.ccSwitch = card("codex", .codexProvider(
+            baseURL: "http://127.0.0.1:15731/session/codex/p1/v1", tokenFile: "/h/token", models: ["vendor/m"]
+        ))
+        #expect(try builder.launch(for: request).command == #"codex -c model_provider=ccswitch_session -c 'model_providers.ccswitch_session={name="CC Switch",base_url="http://127.0.0.1:15731/session/codex/p1/v1",wire_api="responses",auth={command="/bin/cat",args=["/h/token"]}}' --model 'vendor/m'"#)
+        request.profile = "work"
+        #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.invalidProfile) { try builder.launch(for: request) }
+    }
+
+    @Test func aCardIsRefusedForAnotherTool() {
+        for tool in ["codex", "opencode", "gemini"] {
+            var request = PersonalAgentLaunchRequest(harnessID: tool, workingDirectory: "/tmp")
+            request.ccSwitch = card("claude", .account(configDirectory: "/a"))
+            #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.invalidProfile) { try builder.launch(for: request) }
         }
     }
 
-    @Test func loginSlotsReachOnlyTheirOwnCLI() throws {
+    @Test func anAccountReachesOnlyItsOwnProcessAndNeverFallsBack() throws {
         let fm = FileManager.default
-        let temp = fm.temporaryDirectory.appendingPathComponent("cmux login " + UUID().uuidString)
-        try fm.createDirectory(at: temp, withIntermediateDirectories: true)
+        let temp = fm.temporaryDirectory.appendingPathComponent("cmux account " + UUID().uuidString)
+        let account = temp.appendingPathComponent("account one")
+        try fm.createDirectory(at: account, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: temp) }
-        var isolated = builder
-        isolated.loginRoot = temp.appendingPathComponent("logins")
-        for tool in ["claude", "codex"] {
-            let stub = temp.appendingPathComponent(tool)
-            let script = """
-            #!/bin/sh
-            test -z "$ANTHROPIC_AUTH_TOKEN$OPENAI_API_KEY$CLAUDE_CODE_OAUTH_TOKEN" || exit 2
-            test "$CLAUDE_CONFIG_DIR$CODEX_HOME" = "$EXPECTED" || exit 3
-            test -d "$EXPECTED" || exit 4
-            test "$2" = '$(false)' || exit 5
-            """
-            try script.write(to: stub, atomically: true, encoding: .utf8)
-            try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: stub.path)
-            for slot in ["A", "B", "A"] {
-                let launch = try isolated.launch(for: .init(
-                    harnessID: tool, workingDirectory: temp.path, loginSlot: slot, initialPrompt: "$(false)"
-                ))
-                let process = Process()
-                process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-                process.arguments = ["-fc", launch.command]
-                process.environment = launch.environment.merging([
-                    "PATH": temp.path + ":/bin:/usr/bin", "ANTHROPIC_AUTH_TOKEN": "fake", "OPENAI_API_KEY": "fake",
-                    "CLAUDE_CODE_OAUTH_TOKEN": "fake", "CLAUDE_CONFIG_DIR": "other", "CODEX_HOME": "other",
-                    "EXPECTED": isolated.loginRoot.path + "/" + tool + "-" + slot
-                ]) { _, new in new }
-                try process.run()
-                process.waitUntilExit()
-                #expect(process.terminationStatus == 0)
-            }
+        let stub = temp.appendingPathComponent("claude")
+        try """
+        #!/bin/sh
+        : > "$MARKER"
+        test -z "$ANTHROPIC_AUTH_TOKEN$ANTHROPIC_BASE_URL$CLAUDE_CODE_OAUTH_TOKEN" || exit 2
+        test "$CLAUDE_CONFIG_DIR" = "$EXPECTED" || exit 3
+        test "$2" = '$(false)' || exit 5
+        """.write(to: stub, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: stub.path)
+        let marker = temp.appendingPathComponent("started")
+
+        func run(_ directory: String) throws -> Int32 {
+            var request = PersonalAgentLaunchRequest(harnessID: "claude", workingDirectory: temp.path, initialPrompt: "$(false)")
+            request.ccSwitch = card("claude", .account(configDirectory: directory))
+            let launch = try builder.launch(for: request)
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+            process.arguments = ["-fc", launch.command]
+            process.environment = launch.environment.merging([
+                "PATH": temp.path + ":/bin:/usr/bin", "ANTHROPIC_AUTH_TOKEN": "fake", "ANTHROPIC_BASE_URL": "fake",
+                "CLAUDE_CODE_OAUTH_TOKEN": "fake", "CLAUDE_CONFIG_DIR": "other",
+                "EXPECTED": directory, "MARKER": marker.path,
+            ]) { _, new in new }
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus
         }
+
+        #expect(try run(account.path) == 0)
+        #expect(fm.fileExists(atPath: marker.path))
+        try fm.removeItem(at: marker)
+        #expect(try run(temp.path + "/gone") == 1)
+        #expect(!fm.fileExists(atPath: marker.path))
     }
 }
 
@@ -236,17 +266,17 @@ extension PersonalAgentLaunchCommandBuilderTests {
         #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.invalidModel) { try builder.launch(for: request) }
     }
 
-    @Test func routingIsExplicitPerTool() throws {
+    @Test func openRouterModelNamesAreForOpenCodeOnly() throws {
         for tool in ["claude", "codex", "opencode"] {
-            var request = PersonalAgentLaunchRequest(harnessID: tool, useOpenRouter: true,
+            let request = PersonalAgentLaunchRequest(harnessID: tool, useOpenRouter: true,
                 model: "openrouter/meta/muse-ember-1.1:free", workingDirectory: "/tmp")
-            let launch = try builder.launch(for: request)
-            #expect(launch.environment.isEmpty)
-            #expect(launch.command.contains(tool == "opencode" ? "'openrouter/meta/muse-ember-1.1:free'" : "'meta/muse-ember-1.1:free'"))
-            #expect(launch.command.contains("OPENROUTER_API_KEY") == (tool != "opencode"))
-            #expect(launch.command.contains("model_provider=cmux_router") == (tool == "codex"))
-            request.loginSlot = "A"
-            #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.invalidModel) { try builder.launch(for: request) }
+            if tool == "opencode" {
+                let launch = try builder.launch(for: request)
+                #expect(launch.environment.isEmpty)
+                #expect(launch.command.contains("'openrouter/meta/muse-ember-1.1:free'"))
+            } else {
+                #expect(throws: PersonalAgentLaunchCommandBuilder.Failure.invalidModel) { try builder.launch(for: request) }
+            }
         }
     }
 
