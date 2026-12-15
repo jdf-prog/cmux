@@ -28,6 +28,8 @@ struct CCSwitchAgentMetadata: Equatable, Sendable {
             case claudeSettings(file: String, models: [String])
             /// A third-party card for Codex, as a provider on this computer.
             case codexProvider(baseURL: String, tokenFile: String, models: [String])
+            /// A Claude card reused by OpenCode, which speaks the same Messages API.
+            case openCodeProvider(baseURL: String, tokenFile: String, models: [String])
         }
 
         let tool: String
@@ -38,7 +40,8 @@ struct CCSwitchAgentMetadata: Equatable, Sendable {
         var models: [String] {
             switch target {
             case .account: []
-            case let .claudeSettings(_, models), let .codexProvider(_, _, models): models
+            case let .claudeSettings(_, models), let .codexProvider(_, _, models),
+                 let .openCodeProvider(_, _, models): models
             }
         }
 
@@ -89,10 +92,38 @@ struct CCSwitchAgentMetadata: Equatable, Sendable {
             tools[entry.tool] = Tool(providerAlias: alias, modelID: model)
         }
         var seen = Set<String>()
-        let sessions = (document.sessions ?? []).compactMap(session).filter {
+        var sessions = (document.sessions ?? []).compactMap(session).filter {
             seen.insert($0.tool + "/" + $0.id).inserted
         }
+        sessions += openCodeSessions(from: sessions, address: claudeAddress)
         return CCSwitchAgentMetadata(tools: tools, sessions: sessions)
+    }
+
+    /// OpenCode has no card of its own in CC Switch. It can use a Claude card:
+    /// the address is the one CC Switch wrote into that card's settings file,
+    /// and the token stays in CC Switch's token file next to it.
+    static func openCodeSessions(from sessions: [Session], address: (String) -> String?) -> [Session] {
+        sessions.compactMap { card in
+            guard card.tool == "claude", case let .claudeSettings(file, models) = card.target,
+                  let origin = address(file),
+                  origin.range(of: #"^http://127\.0\.0\.1:[0-9]{1,5}/session/claude/[A-Za-z0-9._-]+\z"#,
+                               options: .regularExpression) != nil else { return nil }
+            let token = URL(fileURLWithPath: file).deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent("agent-session-token").path
+            guard isSafePath(token) else { return nil }
+            return Session(tool: "opencode", id: card.id, label: card.label,
+                           target: .openCodeProvider(baseURL: origin + "/v1", tokenFile: token, models: models))
+        }
+    }
+
+    /// Only `env.ANTHROPIC_BASE_URL` is read from the card's settings file.
+    private static func claudeAddress(_ file: String) -> String? {
+        let url = URL(fileURLWithPath: file)
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= maximumFileSize,
+              let data = try? Data(contentsOf: url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let env = json["env"] as? [String: Any] else { return nil }
+        return env["ANTHROPIC_BASE_URL"] as? String
     }
 
     /// These values reach a launch command, so a choice with anything unexpected

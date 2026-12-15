@@ -61,6 +61,7 @@ struct PersonalAgentLaunchCommandBuilder {
                   !model.contains("//"), !model.hasSuffix("/") else { throw Failure.invalidModel }
         }
         var accountDirectory: String?
+        var openCodeProvider: (baseURL: String, tokenFile: String, label: String)?
         if let card = request.ccSwitch {
             guard card.tool == harness.id, request.profile.isEmpty else { throw Failure.invalidProfile }
             switch card.target {
@@ -80,6 +81,8 @@ struct PersonalAgentLaunchCommandBuilder {
                     wire_api="responses",auth={command="/bin/cat",args=["\(tokenFile)"]}}'
                     """,
                 ]
+            case let .openCodeProvider(baseURL, tokenFile, _):
+                openCodeProvider = (baseURL, tokenFile, card.label)
             }
             if model.isEmpty {
                 model = card.models.first ?? ""
@@ -87,10 +90,30 @@ struct PersonalAgentLaunchCommandBuilder {
                 model = String(model.dropFirst("openrouter/".count))
             }
         }
+        if let provider = openCodeProvider, !model.isEmpty {
+            // OpenCode reads its provider from this variable. The token stays in
+            // CC Switch's file: OpenCode substitutes `{file:…}` itself.
+            let config: [String: Any] = [
+                "model": "ccswitch/" + model,
+                "provider": ["ccswitch": [
+                    "npm": "@ai-sdk/anthropic",
+                    "name": "CC Switch · " + provider.label,
+                    "options": ["baseURL": provider.baseURL, "apiKey": "{file:\(provider.tokenFile)}"],
+                    "models": [model: [String: Any]()],
+                ]],
+            ]
+            guard let data = try? JSONSerialization.data(withJSONObject: config, options: [.sortedKeys]) else {
+                throw Failure.invalidModel
+            }
+            environment["OPENCODE_CONFIG_CONTENT"] = String(decoding: data, as: UTF8.self)
+            model = "ccswitch/" + model
+        }
         if openCode && !model.isEmpty {
             guard model.split(separator: "/", omittingEmptySubsequences: false).count >= 2,
                   !model.hasPrefix("/"), !model.hasSuffix("/"), !model.contains("//") else { throw Failure.invalidModel }
             words.append("mini")
+            // The shared background service would not see this launch's provider.
+            if openCodeProvider != nil { words.append("--standalone") }
         }
         if !model.isEmpty, let flag = harness.modelFlag {
             guard isSafeModelName(model) else { throw Failure.invalidModel }

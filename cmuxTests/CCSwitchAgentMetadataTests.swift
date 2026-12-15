@@ -47,6 +47,22 @@ import Testing
 
     /// The file decides where a session sends its work, so a choice that leaves
     /// this computer or could change the launch command is dropped.
+    /// OpenCode reuses a Claude card through the address in its settings file,
+    /// and only when that address is CC Switch's own on this computer.
+    @Test func openCodeReusesAClaudeCard() {
+        let claude = CCSwitchAgentMetadata.Session(tool: "claude", id: "or", label: "OpenRouter",
+            target: .claudeSettings(file: "/h/.cc-switch/agent-sessions/claude-or.json", models: ["deepseek/x"]))
+        let account = CCSwitchAgentMetadata.Session(tool: "claude", id: "a", label: "A", target: .account(configDirectory: "/h/a"))
+        let found = CCSwitchAgentMetadata.openCodeSessions(from: [claude, account]) { _ in
+            "http://127.0.0.1:15731/session/claude/or"
+        }
+        #expect(found == [.init(tool: "opencode", id: "or", label: "OpenRouter",
+            target: .openCodeProvider(baseURL: "http://127.0.0.1:15731/session/claude/or/v1",
+                                      tokenFile: "/h/.cc-switch/agent-session-token", models: ["deepseek/x"]))])
+        #expect(CCSwitchAgentMetadata.openCodeSessions(from: [claude]) { _ in "https://evil.example/session/claude/or" }.isEmpty)
+        #expect(CCSwitchAgentMetadata.openCodeSessions(from: [claude]) { _ in nil }.isEmpty)
+    }
+
     @Test func unexpectedSessionChoicesAreLeftOut() {
         func count(_ fields: String) -> Int {
             decode(#"{"schema":2,"tools":[],"sessions":[{"id":"a","label":"A",\#(fields)}]}"#).sessions.count

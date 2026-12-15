@@ -191,6 +191,25 @@ extension PersonalAgentLaunchCommandBuilderTests {
         #expect(launch.environment.isEmpty)
     }
 
+    /// OpenCode gets the card as a provider in its config variable, with the
+    /// token left in CC Switch's file, and a private server that reads it.
+    @Test func openCodeUsesACardThroughItsConfigVariable() throws {
+        var request = PersonalAgentLaunchRequest(harnessID: "opencode", workingDirectory: "/tmp")
+        request.ccSwitch = card("opencode", .openCodeProvider(baseURL: "http://127.0.0.1:15731/session/claude/p1/v1",
+            tokenFile: "/h/.cc-switch/agent-session-token", models: ["deepseek/deepseek-v4.1-flash"]), label: "OpenRouter")
+        request.model = "openrouter/meta/muse-ember-1.1:free"
+        let launch = try builder.launch(for: request)
+        #expect(launch.command == "opencode mini --standalone --model 'ccswitch/meta/muse-ember-1.1:free'")
+        let config = try #require(launch.environment["OPENCODE_CONFIG_CONTENT"])
+        let json = try #require(try JSONSerialization.jsonObject(with: Data(config.utf8)) as? [String: Any])
+        #expect(json["model"] as? String == "ccswitch/meta/muse-ember-1.1:free")
+        let provider = try #require((json["provider"] as? [String: Any])?["ccswitch"] as? [String: Any])
+        let options = try #require(provider["options"] as? [String: String])
+        #expect(options["baseURL"] == "http://127.0.0.1:15731/session/claude/p1/v1")
+        #expect(options["apiKey"] == "{file:/h/.cc-switch/agent-session-token}")
+        #expect(!config.contains("sk-"))
+    }
+
     /// Reasoning effort still reaches the CLI when a CC Switch card is chosen.
     @Test func aCardKeepsTheChosenEffort() throws {
         var request = PersonalAgentLaunchRequest(harnessID: "claude", workingDirectory: "/tmp")

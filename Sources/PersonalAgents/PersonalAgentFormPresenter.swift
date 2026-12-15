@@ -443,7 +443,9 @@ struct PersonalAgentForm: View {
 
     @ViewBuilder private var options: some View {
         if !switchSessions.isEmpty { switchPicker }
-        if agent.id == "opencode" {
+        // A CC Switch card replaces this OpenRouter switch, which needs a key in
+        // OpenCode itself.
+        if agent.id == "opencode", switchSessions.isEmpty {
             Picker(String(localized: "studio.models.provider", defaultValue: "Provider"), selection: Binding(
                 get: { draft.useOpenRouter },
                 set: { router in
