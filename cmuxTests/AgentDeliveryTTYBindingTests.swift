@@ -530,6 +530,75 @@ extension AgentNotificationRegressionTests {
         #expect(workspace.statusEntries["build"] != nil, "Non-agent status is not relay-owned")
     }
 
+    /// A dropped relay leaves a dated note of the last report, never a live status.
+    @Test("A remote agent's last report stays visible until it reports again")
+    func remoteAgentLastReportSurvivesDisconnect() throws {
+        let fixture = try makeFixture()
+        defer { fixture.restore() }
+        let workspace = fixture.source
+        let noteKey = RemoteAgentLastReport.statusKey("claude_code")
+        workspace.remoteConfiguration = deliveryTargetRemoteConfiguration(relayPort: 64_015)
+        let reportedAt = Date(timeIntervalSince1970: 1_000)
+        workspace.setStatusEntry(
+            SidebarStatusEntry(key: "claude_code", value: "Running", timestamp: reportedAt),
+            key: "claude_code",
+            panelId: fixture.panelId
+        )
+        workspace.setAgentLifecycle(key: "claude_code", panelId: fixture.panelId, lifecycle: .running)
+
+        workspace.applyRemoteConnectionStateUpdate(.reconnecting, detail: nil, target: "example.invalid")
+        let dropped = try #require(workspace.statusEntries[noteKey])
+        #expect(dropped.timestamp == reportedAt)
+        #expect(dropped.value.contains("Claude Code"))
+        #expect(workspace.sidebarStatusEntriesVisibleForDisplay().contains { $0.key == noteKey })
+        #expect(workspace.agentLifecycleStatesByPanelId[fixture.panelId]?["claude_code"] == nil)
+        #expect(workspace.statusEntries["claude_code"] == nil)
+
+        workspace.applyRemoteConnectionStateUpdate(.suspended, detail: "unreachable", target: "example.invalid")
+        #expect(workspace.statusEntries[noteKey] == dropped, "A second failed attempt keeps the report")
+
+        workspace.applyRemoteConnectionStateUpdate(.connected, detail: nil, target: "example.invalid")
+        let reconnected = try #require(workspace.statusEntries[noteKey])
+        #expect(reconnected.value != dropped.value, "Reconnecting must say updates may be missing")
+        #expect(workspace.agentLifecycleStatesByPanelId[fixture.panelId]?["claude_code"] == nil)
+
+        workspace.setAgentLifecycle(key: "claude_code", panelId: fixture.panelId, lifecycle: .idle)
+        #expect(workspace.statusEntries[noteKey] == nil, "A fresh report replaces the old one")
+        workspace.applyRemoteConnectionStateUpdate(.connected, detail: nil, target: "example.invalid")
+        #expect(workspace.statusEntries[noteKey] == nil)
+    }
+
+    @Test("A remote agent's last report goes with its session, pane or connection")
+    func remoteAgentLastReportIsDropped() throws {
+        let fixture = try makeFixture()
+        defer { fixture.restore() }
+        let workspace = fixture.source
+        let noteKey = RemoteAgentLastReport.statusKey("codex")
+        func disconnectWithReport() {
+            workspace.remoteConfiguration = deliveryTargetRemoteConfiguration(relayPort: 64_016)
+            workspace.setStatusEntry(
+                SidebarStatusEntry(key: "codex", value: "Idle"), key: "codex", panelId: fixture.panelId
+            )
+            workspace.setAgentLifecycle(key: "codex", panelId: fixture.panelId, lifecycle: .idle)
+            workspace.applyRemoteConnectionStateUpdate(.error, detail: "gone", target: "example.invalid")
+        }
+
+        disconnectWithReport()
+        #expect(workspace.statusEntries[noteKey] != nil)
+        workspace.clearStatusEntry(key: "codex", panelId: fixture.panelId)
+        #expect(workspace.statusEntries[noteKey] == nil, "Session end")
+
+        disconnectWithReport()
+        #expect(workspace.statusEntries[noteKey] != nil)
+        workspace.clearAgentLifecycleStates(panelId: fixture.panelId)
+        #expect(workspace.statusEntries[noteKey] == nil, "Pane closed")
+
+        disconnectWithReport()
+        #expect(workspace.statusEntries[noteKey] != nil)
+        workspace.disconnectRemoteConnection(clearConfiguration: true)
+        #expect(workspace.statusEntries[noteKey] == nil, "Connection removed")
+    }
+
     /// Agent status saved in a snapshot does not come back on restore, so a relay
     /// workspace starts without status until the next relayed hook.
     @Test("Restored relay workspaces drop agent status from the snapshot")

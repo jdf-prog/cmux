@@ -35,6 +35,7 @@ extension Workspace {
     }
 
     func setStatusEntry(_ entry: SidebarStatusEntry, key: String, panelId: UUID?) {
+        dropRemoteAgentLastReport(agentKey: key)
         statusEntries[key] = entry
         if let panelId, panels[panelId] != nil {
             agentStatusEntriesByPanelId[panelId, default: [:]][key] = entry
@@ -42,6 +43,7 @@ extension Workspace {
     }
 
     func clearStatusEntry(key: String, panelId: UUID?) {
+        dropRemoteAgentLastReport(agentKey: key)
         removeStatusEntry(forKey: key)
     }
 
@@ -176,15 +178,18 @@ extension Workspace {
     /// Drops relay-host agent status and lifecycle once the relay is down: no
     /// local PID can prove the remote agent survived, and a hook that would
     /// clear it can no longer arrive. The next relayed hook reports afresh.
-    /// Keys a local agent PID still owns are left alone.
+    /// Keys a local agent PID still owns are left alone. What each agent last
+    /// said stays visible as a dated note; see ``RemoteAgentLastReport``.
     func clearRelayHostAgentStatus() {
         guard showsRelayHostAgentStatus else { return }
         let localAgentKeys = Set(agentPIDs.keys)
+        remoteAgentLastReports.merge(currentRemoteAgentReports(excluding: localAgentKeys)) { $1 }
         for statusKey in AgentHibernationLifecycleStatusKeys.allowedStatusKeys
             where !localAgentKeys.contains(statusKey) {
             removeStatusEntry(forKey: statusKey)
             _ = clearAgentLifecycle(key: statusKey)
         }
+        publishRemoteAgentLastReports()
     }
 
     private func isSidebarStatusEntryLessCurrent(

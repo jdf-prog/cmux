@@ -682568,6 +682568,52 @@
           }
         }
       }
+    },
+    "remoteAgent.lastReport.disconnected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@ as of %3$@ · SSH disconnected"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@（%3$@ 時点）· SSH 切断"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：%2$@（截至 %3$@）· SSH 已断开"
+          }
+        }
+      }
+    },
+    "remoteAgent.lastReport.reconnected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@ as of %3$@ · reconnected, updates may be missing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@（%3$@ 時点）· 再接続済み、途中の更新が欠けている可能性があります"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：%2$@（截至 %3$@）· 已重连，期间更新可能缺失"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

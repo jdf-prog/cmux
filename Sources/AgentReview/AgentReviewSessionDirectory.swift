@@ -28,7 +28,7 @@ struct AgentReviewSessionDirectory {
                     workspaceId: workspace.id.uuidString,
                     title: workspace.title,
                     harnessKey: harnessKey,
-                    harnessName: harnessName(forStatusKey: harnessKey),
+                    harnessName: Self.harnessName(forStatusKey: harnessKey),
                     state: workspace.agentHibernationLifecycleState(panelId: panelId, fallback: nil).rawValue,
                     directory: workspace.panelDirectories[panelId] ?? workspace.currentDirectory,
                     branch: (workspace.panelGitBranches[panelId] ?? workspace.gitBranch)?.branch,
@@ -43,7 +43,7 @@ struct AgentReviewSessionDirectory {
         return sessions.sorted { ($0.title, $0.surfaceId) < ($1.title, $1.surfaceId) }
     }
 
-    private func harnessName(forStatusKey key: String) -> String {
+    static func harnessName(forStatusKey key: String) -> String {
         let id = key == "claude_code" ? "claude" : key
         return CmuxTaskManagerCodingAgentDefinition.builtIns.first { $0.id == id }?.displayName
             ?? key.capitalized

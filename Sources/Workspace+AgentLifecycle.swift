@@ -508,6 +508,7 @@ extension Workspace {
     ) {
         let targetPanelId = panelId ?? focusedPanelId
         guard let targetPanelId, panels[targetPanelId] != nil else { return }
+        dropRemoteAgentLastReport(agentKey: key)
         agentLifecycleStatesByPanelId[targetPanelId, default: [:]][key] = lifecycle
         if !AgentHibernationLifecycleStatusKeys.isManualKey(key) {
             recordAgentLifecycleChange(panelId: targetPanelId)
@@ -551,6 +552,7 @@ extension Workspace {
     }
 
     func clearAgentLifecycleStates(panelId: UUID) {
+        dropRemoteAgentLastReports(panelId: panelId)
         if personalAgentLaunch?.panelID == panelId { personalAgentLaunch = nil }
         guard let removed = agentLifecycleStatesByPanelId.removeValue(forKey: panelId) else { return }
         for key in removed.keys {

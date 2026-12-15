@@ -384,6 +384,7 @@ extension Workspace {
         // Status entries and agent PIDs are ephemeral runtime state tied to running
         // processes (e.g. claude_code "Running"). Don't restore them across app
         // restarts because the processes that set them are gone.
+        remoteAgentLastReports.removeAll()
         statusEntries.removeAll()
         agentStatusEntriesByPanelId.removeAll()
         clearAllAgentPIDs(refreshPorts: false)
@@ -2903,6 +2904,8 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     @Published var isMuted: Bool = false
     /// Non-persistent hint until the CLI reports its actual model via hooks.
     var personalAgentLaunch: (panelID: UUID, tool: String, model: String)?
+    /// What each relay-host agent last reported before the connection dropped, by status key.
+    var remoteAgentLastReports: [String: RemoteAgentLastReport] = [:]
     /// Identifier of the WorkspaceGroup this workspace belongs to, or nil if ungrouped.
     /// The group entity itself lives in `TabManager.workspaceGroups`.
     @Published var groupId: UUID?
@@ -6893,6 +6896,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     }
 
     func resetSidebarContext(reason: String = "unspecified") {
+        remoteAgentLastReports.removeAll()
         statusEntries.removeAll()
         agentStatusEntriesByPanelId.removeAll()
         resetProgramStatus()
@@ -7532,6 +7536,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         // Clear under the previous configuration so a switch away from a relay
         // does not leave hidden relay-host lifecycle entries behind.
         clearRelayHostAgentStatus()
+        if remoteConfiguration?.destination != configuration.destination { dropRemoteAgentLastReports() }
         remoteConfiguration = configuration
         // Publish this workspace's owned-ID set (identity entries) before the
         // remote shell's first relay RPC can arrive (GHSA-9vmv-3hjw-j28c).
@@ -7691,6 +7696,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             remotePTYSessionIDsByPanelId.removeAll()
             endedPersistentRemotePTYAttachSurfaceIds.removeAll()
             clearRemoteRelayIDAliases()
+            dropRemoteAgentLastReports()
             remoteConfiguration = nil
             pendingRemoteDisconnectReplacementsBySurfaceId.removeAll()
             remoteDisconnectPlaceholderPanelIds.removeAll()
@@ -8600,6 +8606,8 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         remoteConnectionDetail = detail
         if effectiveState != .connected {
             clearRelayHostAgentStatus()
+        } else {
+            publishRemoteAgentLastReports()
         }
         if effectiveState == .connecting || effectiveState == .reconnecting {
             // A retry has ownership of the failure now.  Retract any prior
